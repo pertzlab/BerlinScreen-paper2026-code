@@ -1,0 +1,1592 @@
+---
+title: "Fit dose response with drc"
+date: "`r Sys.Date()`"
+params:
+  cell_line: "A375"   # one of M000921, MM121224, A2058, A375; run-all.R renders each
+output:
+  rmdformats::html_clean:
+    highlight: kate
+    code_folding: hide
+---
+
+
+```{r setup, echo=FALSE, cache=FALSE}
+library(knitr)
+library(rmdformats)
+
+## Global options
+options(max.print="1000")
+opts_chunk$set(echo=FALSE,
+               cache=FALSE,
+               prompt=FALSE,
+               tidy=TRUE,
+               comment=NA,
+               message=FALSE,
+               warning=FALSE)
+opts_knit$set(width=75)
+```
+
+```{r}
+library(drc)
+library(data.table)
+library(ggplot2)
+```
+
+
+# Custom functions
+
+```{r}
+## Data loading and preparation
+
+# Load single-cell data
+myLoadData <- function(in_path) {
+  
+  if (!file.exists(in_path)) {
+    warning(sprintf("File '%s' not found.", in_path))
+    return(NULL)
+  }
+  
+  dat <- fread(in_path)
+  
+  # Keep only alive cells
+  dat <- dat[survival > 0]
+  
+  # Remove unnecessary columns
+  s_colnames1 <- names(dat)[names(dat) %like% c("Intensity")]
+  s_colnames2 <- names(dat)[names(dat) %like% c("AreaShape")]
+  s_colnames3 <- names(dat)[names(dat) %like% c("Location")]
+  
+  dat[,
+      c("Image_ImageNumber",
+        "objNucSch_ObjectNumber",
+        "Image_Metadata_Channel",
+        "survival",
+        s_colnames1,
+        s_colnames2,
+        s_colnames3):= NULL]
+  
+  # Extract the concentration
+  dat[,
+      c("comp", "conc") := tstrsplit(comp.conc, "_")]
+  dat[,
+      conc := gsub("nM|uM", "", conc)]
+  dat[,
+      conc := as.numeric(conc)]
+  
+  return(dat)
+}
+
+# Prepare per-readout dose-response plot data for one compound.
+#   in.dat     : single-cell data.table (must contain well.type, comp columns)
+#   in.comp    : compound id (as in dat$comp), e.g. "712720"
+#   in.readout : "erk" or "akt"
+# Returns a data.table (controls + compound) with a comp.aux factor
+# ordered C- , C+ , <compound>.
+# No aggregation! Still single-cell data!
+myPrepPlotData <- function(in.dat, in.comp, in.readout = c("erk", "akt")) {
+  
+  in.readout <- match.arg(in.readout)
+  
+  # readout-specific config: positive-control well.type(s) and their display map
+  loc_cfg <- switch(in.readout,
+                    erk = list(
+                      pos.well = "pos.erk",
+                      trans    = data.table(comp     = c("DMSO", "Cobimetinib"),
+                                            comp.aux = c("C-",   "C+"))
+                    ),
+                    akt = list(
+                      pos.well = "pos.akt",
+                      trans    = data.table(comp     = c("DMSO", "AZD5363", "GDC0941"),
+                                            comp.aux = c("C-",   "C+",      "C+"))
+                    )
+  )
+  
+  # guard: compound present?
+  if (!in.comp %in% in.dat[well.type == "compound", unique(comp)]) {
+    warning(sprintf("Compound '%s' not found among compound wells.", in.comp))
+    return(NULL)
+  }
+  
+  # subset: negative controls + this readout's positive controls + the compound
+  loc_dat <- in.dat[well.type == "neg" |
+                      well.type == loc_cfg$pos.well |
+                      (well.type == "compound" & comp == in.comp)]
+  
+  # build the compound -> display-label map, appending the compound itself
+  loc_trans <- rbind(loc_cfg$trans,
+                     data.table(comp = in.comp, 
+                                comp.aux = in.comp))
+  
+  loc_dat <- merge(loc_dat, loc_trans, by = "comp")
+  
+  # order factor: C- , C+ , <compound>
+  loc_dat[, comp.aux := factor(comp.aux, levels = c("C-", "C+", in.comp))]
+  
+  return(loc_dat[])
+}
+
+
+# Per-well cell counts for one compound and all controls, for a dose response
+# whose measurement is the cell count rather than NPI.
+#   in.dat  : single-cell data.table for ONE plate (well.type, comp, conc,
+#             Image_Metadata_Well), i.e. one element of l_dat
+#   in.comp : compound id (as in dat$comp)
+# Returns one row per WELL: well.type, comp.aux, comp, conc, Image_Metadata_Well,
+# ncells. Sibling of myPrepPlotData, differing in three ways:
+#   - the unit is a well, not a cell, so this aggregates where myPrepPlotData
+#     deliberately does not;
+#   - a cell count has no readout, so BOTH positive controls are kept: four
+#     groups (neg, pos.erk, pos.akt, compound) rather than three;
+#   - comp.aux is returned as character, not a factor. Levels are data-derived
+#     here, so setting them per plate would let rbindlist union them in the wrong
+#     order if a plate were ever missing a control. The caller sets the factor
+#     once, after binding.
+myPrepCountData <- function(in.dat, in.comp) {
+  
+  # guard: compound present? (same contract as myPrepPlotData)
+  if (!in.comp %in% in.dat[well.type == "compound", unique(comp)]) {
+    warning(sprintf("Compound '%s' not found among compound wells.", in.comp))
+    return(NULL)
+  }
+  
+  loc_dat <- in.dat[well.type %in% c("neg", "pos.erk", "pos.akt") |
+                      (well.type == "compound" & comp == in.comp)]
+  
+  # One row per well. .N counts surviving cells: myLoadData already dropped
+  # survival <= 0, and a FOV with no surviving cells contributes no rows at all.
+  # Count per WELL, never per FOV - dividing by the FOV count would divide out
+  # part of the very signal being measured (see the cytotoxicity section).
+  loc_cnt <- loc_dat[,
+                     .(ncells = .N),
+                     by = .(well.type, comp, conc, Image_Metadata_Well)]
+  
+  # Facet label per well.type, in the same C-/C+ vocabulary myPrepPlotData uses,
+  # with the readout appended because both positive controls are on screen here.
+  # The drug names are deliberately NOT used: facet_grid(space = "free_x") gives a
+  # one-concentration control panel about a fourteenth of the width, so
+  # "Cobimetinib" renders clipped. Labelling by well.type also sidesteps pos.akt
+  # being either AZD5363 or GDC0941 (myPrepPlotData maps both to C+).
+  loc_lab <- data.table(well.type = c("neg", "pos.erk", "pos.akt", "compound"),
+                        comp.aux  = c("C-",  "C+ erk",  "C+ akt",  in.comp))
+  
+  loc_cnt <- merge(loc_cnt, loc_lab, by = "well.type")
+  
+  return(loc_cnt[])
+}
+
+
+# Add NPI and z-score columns (erk & akt) to single-cell data, normalized
+# to plate-level negative and positive controls.
+#   in.dat : single-cell data.table with well.type, CNfrac_erk, CNfrac_akt
+# Returns a copy of in.dat with npi_erk, npi_akt, zscore_erk, zscore_akt added.
+myCalcNPI <- function(in.dat) {
+  
+  loc_dat <- copy(in.dat)   # don't mutate the caller's table
+  
+  # aggregate control statistics (mean & sd per control well.type)
+  loc_ctrl <- loc_dat[!(well.type %in% c("blank", "compound")),
+                      .(cn_akt_mn = mean(CNfrac_akt, na.rm = TRUE),
+                        cn_akt_sd = sd(CNfrac_akt,   na.rm = TRUE),
+                        cn_erk_mn = mean(CNfrac_erk, na.rm = TRUE),
+                        cn_erk_sd = sd(CNfrac_erk,   na.rm = TRUE)),
+                      by = well.type]
+  setkey(loc_ctrl, well.type)
+  
+  # pull the specific control scalars we need
+  loc_get <- function(stat, wt) {
+    v <- loc_ctrl[.(wt), get(stat)]
+    if (length(v) == 0 || is.na(v)) 
+      stop(sprintf("Control stat '%s' for well.type '%s' is missing.", stat, wt))
+    v
+  }
+  
+  loc_erk_mn_neg <- loc_get("cn_erk_mn", "neg")
+  loc_erk_mn_pos <- loc_get("cn_erk_mn", "pos.erk")
+  loc_akt_mn_neg <- loc_get("cn_akt_mn", "neg")
+  loc_akt_mn_pos <- loc_get("cn_akt_mn", "pos.akt")
+  loc_erk_sd_neg <- loc_get("cn_erk_sd", "neg")
+  loc_akt_sd_neg <- loc_get("cn_akt_sd", "neg")
+  
+  # NPI (normalized % inhibition) and robust-scale z-score
+  loc_dat[, `:=`(
+    npi_erk    = (CNfrac_erk - loc_erk_mn_pos) / (loc_erk_mn_neg - loc_erk_mn_pos),
+    npi_akt    = (CNfrac_akt - loc_akt_mn_pos) / (loc_akt_mn_neg - loc_akt_mn_pos),
+    zscore_erk = (CNfrac_erk - loc_erk_mn_neg) / loc_erk_sd_neg,
+    zscore_akt = (CNfrac_akt - loc_akt_mn_neg) / loc_akt_sd_neg
+  )]
+  
+  return(loc_dat[])
+}
+
+
+# Aggregate single-cell NPI to one mean per plate x concentration for the fit,
+# dropping controls.
+#   in.dat     : single-cell dat_plot_erk or dat_plot_akt (has comp.aux, conc, comp.conc, npi_<readout>)
+#   in.readout : "erk" or "akt"
+# Returns a data.table with columns conc, npi_<readout>, ncells — one row per
+# plate x concentration, which is exactly one row per well now that the blank
+# pseudo-compound is dropped at load. Controls (C-/C+) removed. There is no
+# intermediate per-FOV step: fields
+# of view within a well are subsamples of one treated population, not replicates,
+# so feeding them to drm as separate points inflates the residual df.
+# ncells is the number of single cells behind each mean; it is not used here, but
+# myDRfit turns it into an inverse-variance weight (see inW there).
+#   in.keep.plate : TRUE also returns the plate column (first), for per-plate
+#                   analysis (per-plate ICx, 03-icx-per-plate.R). The default FALSE returns
+#                   exactly the three columns every existing call expects.
+myPrepFitData <- function(in.dat, in.readout = c("erk", "akt"), in.keep.plate = FALSE) {
+  
+  in.readout <- match.arg(in.readout)
+  loc_npi    <- sprintf("npi_%s", in.readout)   # "npi_erk" or "npi_akt"
+  
+  if (!loc_npi %in% names(in.dat))
+    stop(sprintf("Column '%s' not found in input.", loc_npi))
+  
+  # mean NPI per plate x conc (collapses cells -> one point per well);
+  # ncells counts the cells actually behind the mean, i.e. excluding NAs
+  loc_aggr <- in.dat[,
+                     setNames(.(mean(get(loc_npi), na.rm = TRUE),
+                                sum(!is.na(get(loc_npi)))),
+                              c(loc_npi, "ncells")),
+                     by = c("plate",
+                            "comp.aux", 
+                            "conc", 
+                            "comp.conc")]
+  
+  # drop controls, keep only conc + npi + ncells columns (+ plate on request)
+  loc_aggr[!(comp.aux %in% c("C-", "C+")),
+           .SD,
+           .SDcols = c(if (in.keep.plate) "plate", "conc", loc_npi, "ncells")]
+}
+
+## Fitting
+
+# Use the [drc package](https://cran.r-project.org/web/packages/drc/) to fit a sigmoid function.
+# inW: optional per-point cell count (the ncells column from myPrepFitData).
+# Each y is a well mean of ncells cells, so Var(y) is proportional to 1/ncells and
+# the inverse-variance weight is ncells. NOTE the drc convention: drmEMls minimises
+# sum((w * resid)^2), i.e. it SQUARES the weight, unlike lm/nls which minimise
+# sum(w * resid^2). The weight to hand drm is therefore sqrt(ncells), NOT ncells.
+# It is rescaled to mean 1 so that rse stays on the NPI scale; parameter estimates
+# and their SEs are invariant to that rescaling, logLik/AIC are not (so AIC is
+# comparable across weighted fits only).
+myDRfit = function(inX, inY, inW = NULL, inDx = 1, inCI = 0.95, inLogFit = F, inLogPred = F, inCorThresh = 0.9, inSEratioThresh = 1) {
+  
+  locParNames <- c("Slope", "Base", "ED50")
+  
+  locW <- NULL
+  if (!is.null(inW)) {
+    locW <- sqrt(as.numeric(inW))
+    locW[!is.finite(locW) | locW <= 0] <- NA_real_
+    locW <- locW / mean(locW, na.rm = TRUE)
+  }
+  
+  locFct <- if (inLogFit) LL2.3u(names = locParNames) else LL.3u(names = locParNames)
+  
+  # one fit attempt; inMethod = NULL uses drc's default optimiser (BFGS)
+  loc_fit_once <- function(inMethod = NULL) {
+    tryCatch(
+      if (is.null(inMethod)) {
+        if (is.null(locW)) drc::drm(inY ~ inX, fct = locFct)
+        else               drc::drm(inY ~ inX, weights = locW, fct = locFct)
+      } else {
+        loc_ctl <- drc::drmc(method = inMethod, errorm = FALSE)
+        if (is.null(locW)) drc::drm(inY ~ inX, fct = locFct, control = loc_ctl)
+        else               drc::drm(inY ~ inX, weights = locW, fct = locFct, control = loc_ctl)
+      },
+      error = function(e) { message("DRfit failed: ", conditionMessage(e)); NULL }
+    )
+  }
+  
+  # A usable variance matrix must exist and have strictly positive variances on
+  # its diagonal. drc's default BFGS sometimes stops short of the optimum and
+  # returns a numerical Hessian whose inverse has NEGATIVE diagonal entries; then
+  # sqrt(diag(.)) is NaN, every SE is NaN, and the fit reads as "degenerate" even
+  # for a textbook sigmoid (101499/erk: SSE 0.172 and a broken vcov under BFGS,
+  # against SSE 0.149 and a clean one under L-BFGS-B; 101578/erk was worse still,
+  # SSE 1.137 with ED50 = 1.1e5 instead of SSE 0.098 with ED50 = 14.6).
+  loc_vcov_ok <- function(in.fit) {
+    if (is.null(in.fit)) return(FALSE)
+    loc_v <- tryCatch(vcov(in.fit), error = function(e) NULL)
+    !is.null(loc_v) && all(is.finite(diag(loc_v))) && all(diag(loc_v) > 0)
+  }
+  
+  locDRfit <- loc_fit_once()
+  
+  # Retry only when the default optimiser leaves an unusable variance matrix, so
+  # fits that are already sound are never disturbed (184 of 188 on M000921).
+  if (!is.null(locDRfit) && !loc_vcov_ok(locDRfit)) {
+    locAlt <- loc_fit_once("L-BFGS-B")
+    if (loc_vcov_ok(locAlt)) locDRfit <- locAlt
+  }
+  
+  if (is.null(locDRfit)) return(NULL)
+  
+  locRes = list()
+  
+  # fitted params in natural scale
+  locRes[["fit_par"]] <- locDRfit$fit$par
+  names(locRes[["fit_par"]]) <- locParNames
+  
+  if (inLogFit) locRes[["fit_par"]][3] <- exp(locRes[["fit_par"]][3])
+  
+  # Calc relative and absolute ED50
+  locED50rel = drc::ED(locDRfit, 
+                       respLev = 50,
+                       type = "relative",
+                       interval = "delta",
+                       display = FALSE)
+  
+  locED50abs = drc::ED(locDRfit, 
+                       respLev = .50,
+                       type = "absolute",
+                       interval = "delta",
+                       display = FALSE)
+  
+  if (inLogFit) {
+    locED50rel[c(1,3,4)] <- exp(locED50rel[c(1,3,4)])   # est, lower, upper; SE [2] stays in log-scale (!)
+    locED50abs[c(1,3,4)] <- exp(locED50abs[c(1,3,4)])
+  }
+  locRes[["ED50_rel"]] <- locED50rel
+  locRes[["ED50_abs"]] <- locED50abs
+  
+  # Fit diagnostics; identifiability
+  locDiag <- list()
+  
+  # 1. Convergence (drc: convergence == TRUE means clean stop, NOT global optimum)
+  locDiag[["converged"]] <- isTRUE(locDRfit$fit$convergence)
+  locDiag[["log_fit"]] <- inLogFit
+  locDiag[["weighted"]] <- !is.null(locW)
+  
+  # 2. Parameter correlation matrix -> Base-ED50 collinearity
+  locVcov <- tryCatch(vcov(locDRfit), error = function(e) NULL)
+  if (!is.null(locVcov)) {
+    locCor <- cov2cor(locVcov)
+    locRes[["vcov"]]    <- locVcov          # save full matrix for later
+    locDiag[["cor_base_ed50"]]  <- locCor[2, 3]
+    locDiag[["cor_slope_ed50"]] <- locCor[1, 3]
+    locDiag[["max_abs_cor"]] <- max(abs(locCor[upper.tri(locCor)]))
+  } else {
+    locDiag[["cor_base_ed50"]] <- locDiag[["cor_slope_ed50"]] <- locDiag[["max_abs_cor"]] <- NA_real_
+  }
+  
+  # 3. ED50 relative SE (SE on log scale if inLogFit; estimate is natural after exp)
+  #    Use the log-scale SE against log(estimate) when inLogFit, else natural/natural.
+  locED50est <- locRes[["ED50_rel"]][1]
+  locED50se  <- locRes[["ED50_rel"]][2]      # NOTE: log-scale when inLogFit
+  locDiag[["ed50_se_ratio"]] <- if (inLogFit) locED50se else locED50se / locED50est
+  
+  # 4. Fit-quality summaries
+  locDiag[["logLik"]] <- as.numeric(logLik(locDRfit))
+  locDiag[["rse"]]    <- summary(locDRfit)$rseMat[1]
+  locDiag[["df"]]     <- summary(locDRfit)$rseMat[2]
+  locDiag[["AIC"]]    <- AIC(locDRfit)
+  
+  # 5. Lack-of-fit test (flags wrong sigmoid shape, e.g. unreached plateau)
+  locDiag[["lof_p"]] <- tryCatch({
+    lof <- modelFit(locDRfit)
+    val <- lof[["p value"]][2]
+    if (is.null(val) || length(val) == 0) NA_real_ else as.numeric(val)
+  }, error = function(e) NA_real_)
+  
+  # ---- derive a single status flag ----
+  # helper: TRUE only if x is finite AND satisfies the test
+  loc_chk <- function(x, test) is.finite(x) && test
+  
+  locStatus <- "ok"
+  if (!isTRUE(locDiag[["converged"]])) {
+    locStatus <- "not_converged"
+  } else if (!is.finite(locDiag[["ed50_se_ratio"]])) {
+    locStatus <- "degenerate"          # flat curve: ED50 SE undefined (NaN/Inf)
+  } else if (loc_chk(locDiag[["cor_base_ed50"]], abs(locDiag[["cor_base_ed50"]]) > inCorThresh) &&
+             locDiag[["ed50_se_ratio"]] > inSEratioThresh) {
+    # BOTH conditions, not correlation alone. LL.3u/LL2.3u fix the upper asymptote
+    # at 1, which removes a degree of freedom and makes Base and ED50 trade off
+    # against each other; |cor| > 0.9 is the structural norm for this model, not a
+    # defect. Correlation only matters when it actually costs ED50 precision, and
+    # that is exactly what ed50_se_ratio measures. Testing correlation on its own
+    # vetoed 109 of 188 fits on M000921, 65 of them with an ED50 CI tighter than
+    # 10-fold, against only 27 reaching "ok" — more good fits discarded than kept.
+    # Precise-but-correlated fits now fall through to the rungs below on merit.
+    locStatus <- "under_identified"
+  } else if (loc_chk(locDiag[["lof_p"]], locDiag[["lof_p"]] < 0.05)) {
+    locStatus <- "lack_of_fit"
+  } else if (locDiag[["ed50_se_ratio"]] > inSEratioThresh) {
+    locStatus <- "imprecise_ed50"
+  }
+  locDiag[["status"]] <- locStatus
+  
+  locRes[["diag"]] <- locDiag
+  
+  # Predict Y for new X
+  if (inLogPred) {
+    locCeilX <- ceiling(log10(max(inX)))
+    locNewX <- c(0, 10^seq(-2, locCeilX, inDx))
+    locNewX[1] <- 10^(-8) 
+  } else {
+    locNewX = seq(min(inX), max(inX), inDx)
+  }
+  
+  locNewY = predict(locDRfit, 
+                    newdata = data.table(inX = locNewX), 
+                    interval = "confidence", 
+                    level = inCI)
+  
+  locRes[['data']] <- data.table(x = inX,
+                                 y = inY)
+  locRes[['pred']] <- data.table(x = locNewX,
+                                 y = locNewY[, 1],
+                                 Lower = locNewY[, 2],
+                                 Upper = locNewY[, 3])
+  
+  return(locRes)
+}
+
+
+# Print a formatted summary of a myDRfit result object
+myDRfitSummary <- function(in.fit, 
+                           in.comp = NULL, 
+                           in.digits = 4,
+                           in.data = NULL,
+                           in.dose.col = "conc",
+                           in.resp.col = "npi", 
+                           in.thresh.level = NULL) {
+  
+  if (is.null(in.fit)) {
+    cat("Fit failed (NULL result).\n")
+    
+    if (!is.null(in.data)) {
+      loc_thr <- myThreshMetric(in.data, in.dose.col, in.resp.col, in.thresh.level, in.upper = 1, in.nplateau = 2)
+      locFmt0 <- function(x) formatC(suppressWarnings(as.numeric(x)), format = "g", digits = in.digits)
+      cat("\nModel-free threshold metrics (fit failed, curve unavailable):\n")
+      cat("  Top dose        : ", locFmt0(loc_thr$top_dose), "\n", sep = "")
+      cat("  Resp @ top dose : ", locFmt0(loc_thr$resp_at_top), "\n", sep = "")
+      cat("  Observed floor  : ", locFmt0(loc_thr$resp_floor), "\n", sep = "")
+      cat("  ICx dose        : ", locFmt0(loc_thr$icx_dose),
+          "  (level=", locFmt0(loc_thr$icx_level), ", ", loc_thr$icx_mode,
+          ", ", loc_thr$icx_type, ")\n", sep = "")
+      cat("\nHeadline potency:\n")
+      if (is.finite(loc_thr$icx_dose) && isTRUE(loc_thr$icx_type == "interpolated"))
+        cat("  ", locFmt0(loc_thr$icx_dose), "  (model-free ICx \u2014 no fit to fall back on)\n", sep = "")
+      else
+        cat("  not estimable\n")
+    }
+    
+    return(invisible(NULL))
+  }
+  
+  locFmt <- function(x) {
+    x <- suppressWarnings(as.numeric(x))
+    formatC(x, format = "g", digits = in.digits)
+  }
+  
+  # ---- header ----
+  cat(strrep("=", 60), "\n")
+  if (!is.null(in.comp)) cat("Compound: ", in.comp, "\n")
+  loc_status <- if (!is.null(in.fit$diag$status)) in.fit$diag$status else "unknown"
+  cat("Status:   ", loc_status, "\n")
+  cat(strrep("=", 60), "\n")
+  
+  # read the fit scale directly (default FALSE for back-compat with old objects)
+  loc_logfit <- isTRUE(in.fit$diag$log_fit)
+  loc_scale_note <- if (loc_logfit) "log scale" else "natural scale"
+  
+  # ---- parameter estimates ----
+  cat("\nParameter estimates:\n")
+  loc_par <- data.frame(Estimate = locFmt(in.fit$fit_par),
+                        row.names = names(in.fit$fit_par))
+  print(loc_par, quote = FALSE)
+  
+  # ---- ED50 (relative) with CI ----
+  # ED50_rel = c(Estimate, StdError, Lower, Upper).
+  # If loc_logfit: Estimate/Lower/Upper are natural scale (exp'd in myDRfit),
+  # but StdError is on the LOG scale and must NOT be exponentiated.
+  cat("\nED50 (relative, = IC50):\n")
+  loc_ed <- in.fit$ED50_rel
+  cat("  Estimate : ", locFmt(loc_ed[1]), "\n")
+  cat("  Std.Err  : ", locFmt(loc_ed[2]), "  (", loc_scale_note, ")\n", sep = "")
+  cat("  95% CI   : [", locFmt(loc_ed[3]), ", ", locFmt(loc_ed[4]), "]  (natural scale)\n", sep = "")
+  
+  if (is.finite(loc_ed[3]) && loc_ed[3] > 0) {
+    cat("  CI fold  : ", locFmt(loc_ed[4] / loc_ed[3]), "x  (Upper / Lower)\n")
+  }
+  
+  cat("  NPI@ED50 : ", locFmt((1 + in.fit$fit_par[["Base"]]) / 2), "\n")
+  
+  # ---- diagnostics block ----
+  if (!is.null(in.fit$diag)) {
+    d <- in.fit$diag
+    cat("\nFit diagnostics:\n")
+    cat("  Fit scale      : ", loc_scale_note,
+        if (loc_logfit) "  (LL2.3u)" else "  (LL.3u)", "\n", sep = "")
+    cat("  Weighting      : ",
+        if (isTRUE(d$weighted)) "sqrt(ncells), inverse-variance" else "none (equal)",
+        "\n", sep = "")
+    cat("  Converged      : ", d$converged, "\n")
+    cat("  Residual SE    : ", locFmt(d$rse), "  (df = ", d$df, ")\n", sep = "")
+    cat("  logLik / AIC   : ", locFmt(d$logLik), " / ", locFmt(d$AIC), "\n", sep = "")
+    cat("  cor(Base,ED50) : ", locFmt(d$cor_base_ed50),
+        if (!is.na(d$cor_base_ed50) && abs(d$cor_base_ed50) > 0.9) "  <-- collinear!" else "",
+        "\n", sep = "")
+    cat("  cor(Slope,ED50): ", locFmt(d$cor_slope_ed50), "\n", sep = "")
+    cat("  Lack-of-fit p  : ", locFmt(d$lof_p),
+        if (!is.na(d$lof_p) && d$lof_p < 0.05) "  <-- poor shape!" else "",
+        "\n", sep = "")
+  }
+  
+  
+  # ---- model-free threshold metrics (only if raw data supplied) ----
+  if (!is.null(in.data)) {
+    loc_thr <- myThreshMetric(in.data, in.dose.col, in.resp.col, in.thresh.level, in.upper = 1, in.nplateau = 2)
+    cat("\nModel-free threshold metrics:\n")
+    cat("  Top dose        : ", locFmt(loc_thr$top_dose), "\n", sep = "")
+    cat("  Resp @ top dose : ", locFmt(loc_thr$resp_at_top), "\n", sep = "")
+    cat("  Observed floor  : ", locFmt(loc_thr$resp_floor), "\n", sep = "")
+    cat("  ICx dose        : ", locFmt(loc_thr$icx_dose),
+        "  (level=", locFmt(loc_thr$icx_level), ", ", loc_thr$icx_mode,
+        ", ", loc_thr$icx_type, ")\n", sep = "")
+    if (loc_thr$icx_type %in% c("gt_top", "lt_bottom"))
+      cat("                    ^ ICx censored: threshold not crossed within tested range\n")
+  }
+  
+  # ---- covariance-derived SEs & correlation matrix ----
+  # NOTE: for a log fit, the ED50 row of vcov is on the log scale — the SE
+  # printed here is SE(log ED50), consistent with the ED50 Std.Err above.
+  if (!is.null(in.fit$vcov)) {
+    cat("\nParameter SE (from vcov diagonal", 
+        if (loc_logfit) "; ED50 row = log scale" else "", "):\n", sep = "")
+    loc_se <- sqrt(diag(in.fit$vcov))
+    names(loc_se) <- names(in.fit$fit_par)
+    print(data.frame(Std.Err = locFmt(loc_se)), quote = FALSE)
+    
+    cat("\nParameter correlation matrix:\n")
+    loc_cor <- cov2cor(in.fit$vcov)
+    dimnames(loc_cor) <- list(names(in.fit$fit_par), names(in.fit$fit_par))
+    print(round(loc_cor, 3))
+  }
+  
+  # ---- headline potency: ED50_rel when the fit supports it, else the ICx ----
+  if (!is.null(in.data)) {
+    loc_rep <- loc_status %in% c("ok", "imprecise_ed50")
+    loc_use_icx <- !loc_rep && is.finite(loc_thr$icx_dose) &&
+      isTRUE(loc_thr$icx_type == "interpolated")
+    cat("\nHeadline potency:\n")
+    if (loc_rep) {
+      cat("  ", locFmt(loc_ed[1]), "  (ED50_rel, from the fit)\n", sep = "")
+    } else if (loc_use_icx) {
+      cat("  ", locFmt(loc_thr$icx_dose), "  (model-free ICx \u2014 ED50_rel not usable here)\n", sep = "")
+    } else {
+      cat("  not estimable (neither ED50_rel nor the ICx is usable)\n")
+    }
+  }
+  
+  # ---- interpretive one-liner ----
+  cat("\n", strrep("-", 60), "\n", sep = "")
+  loc_note <- switch(loc_status,
+                     ok               = "ED50 identifiable; report estimate + CI.",
+                     imprecise_ed50   = "ED50 wide but identifiable; report with caveat.",
+                     under_identified = "ED50 NOT identifiable (Base-ED50 collinear); report as not estimable / re-range.",
+                     lack_of_fit      = "Sigmoid shape wrong; likely plateau not reached. Re-range or flag.",
+                     not_converged    = "Fit did not converge; do not trust estimates.",
+                     degenerate = "ED50 SE non-finite: flat curve, or a variance matrix the optimiser could not produce. Not estimable.",
+                     "Status unknown."
+  )
+  cat(loc_note, "\n")
+  
+  invisible(in.fit)
+}
+
+mySaveSummary <- function(in.fit, in.data, in.cell, in.comp, in.dose.col, in.resp.col, in.dir = ".") {
+  loc_txt <- tryCatch(
+    capture.output(myDRfitSummary(in.fit, in.comp = in.comp, in.data = in.data, 
+                                  in.dose.col = in.dose.col, 
+                                  in.resp.col = in.resp.col, in.thresh.level = NULL)),
+    error = function(e) paste("Summary failed:", conditionMessage(e))
+  )
+  loc_file <- file.path(in.dir, sprintf("%s-%s-2h-dr-%s.txt", in.cell, in.comp, in.resp.col))
+  writeLines(loc_txt, loc_file)
+  invisible(loc_file)
+}
+
+# Model-free threshold metrics from the raw dose/response points.
+# Works whether or not the sigmoid fit succeeded — reads only the data.
+# Expects in.dt with columns: dose (numeric, >0 treated), resp (aggregated NPI).
+myThreshMetric <- function(in.dt,
+                           in.dose.col = "conc",
+                           in.resp.col = "npi",
+                           in.level    = NULL,        # NULL -> relative (half of observed range)
+                           in.upper    = 1,           # NPI of untreated control; the fixed upper reference
+                           in.nplateau = 2) {         # # of top doses to average for the observed floor
+  
+  locNum <- function(x) { x <- suppressWarnings(as.numeric(x)); if (length(x)==0) NA_real_ else x[1] }
+  
+  d <- data.table(dose = as.numeric(in.dt[[in.dose.col]]),
+                  resp = as.numeric(in.dt[[in.resp.col]]))
+  d <- d[is.finite(dose) & is.finite(resp) & dose > 0]
+  
+  # Collapse replicates to one response per dose. dat_4fit_* holds one row per
+  # plate x dose, so without this the log-dose interpolation below can bracket two
+  # rows at the SAME dose — a zero-width bracket that collapses the ICx onto a
+  # tested dose — and the first crossing is decided by whichever single replicate
+  # happens to dip below the level first. Median, not mean: this metric is the
+  # fallback for compounds whose fit failed, so one bad plate must not move it.
+  # nrow(d) < 2 is checked after this, i.e. it means fewer than 2 distinct doses.
+  d <- d[, .(resp = median(resp)), by = dose][order(dose)]
+  
+  if (nrow(d) < 2)
+    return(list(top_dose=NA_real_, resp_at_top=NA_real_, resp_floor=NA_real_,
+                icx_dose=NA_real_, icx_level=NA_real_, icx_mode=NA_character_, icx_type="none"))
+  
+  loc_top      <- d[.N]
+  loc_top_dose <- loc_top$dose
+  loc_top_resp <- loc_top$resp
+  
+  # observed floor: median of the top nplateau doses (robust to a single noisy well)
+  loc_floor <- median(d[.N - seq_len(min(in.nplateau, nrow(d))) + 1]$resp)
+  
+  # crossing level: relative (default) or absolute (if in.level supplied)
+  if (is.null(in.level)) {
+    # The upper reference is NPI = in.upper (1) by construction, NOT something to
+    # estimate from the lowest doses: myCalcNPI normalises the negative control to
+    # 1, and LL.3u/LL2.3u fix the model's upper asymptote at 1 as well. Reading it
+    # off the low-dose end would only re-measure that constant with added noise,
+    # and would disagree with the curve the fit is constrained to.
+    loc_level <- (in.upper + loc_floor) / 2
+    loc_mode  <- "relative"
+  } else {
+    loc_level <- in.level
+    loc_mode  <- "absolute"
+  }
+  
+  above <- d$resp >= loc_level
+  below <- d$resp <  loc_level
+  loc_icx <- NA_real_; loc_type <- "none"
+  
+  if (all(above)) {
+    loc_type <- "gt_top"
+  } else if (all(below)) {
+    loc_type <- "lt_bottom"
+  } else {
+    loc_cross <- which(above[-nrow(d)] & below[-1])[1]
+    if (is.na(loc_cross)) {
+      loc_icx <- d$dose[which(below)[1]]; loc_type <- "nonmonotone"
+    } else {
+      x1 <- d$dose[loc_cross];     y1 <- d$resp[loc_cross]
+      x2 <- d$dose[loc_cross + 1]; y2 <- d$resp[loc_cross + 1]
+      lx1 <- log10(x1); lx2 <- log10(x2)
+      loc_icx  <- 10^(lx1 + (loc_level - y1) * (lx2 - lx1) / (y2 - y1))
+      loc_type <- "interpolated"
+    }
+  }
+  
+  list(top_dose=locNum(loc_top_dose), resp_at_top=locNum(loc_top_resp),
+       resp_floor=locNum(loc_floor),
+       icx_dose=locNum(loc_icx), icx_level=locNum(loc_level),
+       icx_mode=loc_mode, icx_type=loc_type)
+}
+
+# Machine-readable one-row summary of a myDRfit result.
+# Returns a single-row data.table; rbindlist() across compounds for the screen table.
+myDRfitRow <- function(in.fit, 
+                       in.comp = NA_character_, 
+                       in.readout = NA_character_,
+                       in.data = NULL, 
+                       in.dose.col = "conc", 
+                       in.resp.col = "npi",
+                       in.thresh.level = NULL) {
+  
+  locNum <- function(x) { x <- suppressWarnings(as.numeric(x)); if (length(x)==0) NA_real_ else x[1] }
+  
+  # Headline potency, with the model-free ICx as the fallback.
+  # ED50_rel targets (1 + Base)/2, and Base is an extrapolation whenever the lower
+  # plateau is not reached — which pushes the estimate clean past the tested range
+  # (38 of 188 fits on M000921; 101895/akt fits Base = -4.66 and lands at 209 uM on
+  # a 40 uM series). The ICx is anchored to NPI = 1 and the OBSERVED floor, so it
+  # stays inside the tested doses (0 of 188 censored above the top dose). Use the
+  # model when the fit supports it, otherwise the ICx, and always say which.
+  loc_potency <- function(in.reportable, in.ed50, in.thr) {
+    loc_icx_ok <- is.finite(in.thr$icx_dose) && isTRUE(in.thr$icx_type == "interpolated")
+    if (isTRUE(in.reportable) && is.finite(in.ed50)) list(value = in.ed50, source = "ed50_rel")
+    else if (loc_icx_ok)                             list(value = in.thr$icx_dose, source = "thr_icx")
+    else                                             list(value = NA_real_, source = "none")
+  }
+  
+  # --- compute threshold metrics if raw data supplied (model-free, fit-independent) ---
+  loc_thr <- if (!is.null(in.data)) {
+    myThreshMetric(in.data, in.dose.col, in.resp.col, in.thresh.level)
+  } else {
+    # in.thresh.level defaults to NULL, and data.table(x = NULL) creates NO column
+    # — which silently dropped thr_icx_level from this branch and broke rbindlist
+    # against the other two. Coerce to NA_real_.
+    list(top_dose = NA_real_, resp_at_top = NA_real_, resp_floor = NA_real_,
+         icx_dose = NA_real_,
+         icx_level = if (is.null(in.thresh.level)) NA_real_ else in.thresh.level,
+         icx_mode = NA_character_, icx_type = "none")
+  }
+  
+  # --- failed fit: still return a row, now carrying threshold metrics ---
+  if (is.null(in.fit)) {
+    return(data.table(
+      comp = in.comp, 
+      readout = in.readout, 
+      status = "fit_failed",
+      log_fit = NA, weighted = NA, ed50 = NA_real_, ed50_se = NA_real_, ed50_se_scale = NA_character_,
+      ed50_lower = NA_real_, ed50_upper = NA_real_, ci_fold = NA_real_,
+      npi_at_ed50 = NA_real_, slope = NA_real_, base = NA_real_,
+      cor_base_ed50 = NA_real_, cor_slope_ed50 = NA_real_,
+      converged = NA, rse = NA_real_, df = NA_integer_,
+      logLik = NA_real_, AIC = NA_real_, lof_p = NA_real_, reportable = FALSE,
+      potency = loc_potency(FALSE, NA_real_, loc_thr)$value,
+      potency_source = loc_potency(FALSE, NA_real_, loc_thr)$source,
+      thr_top_dose = loc_thr$top_dose, thr_resp_at_top = loc_thr$resp_at_top,
+      thr_resp_floor = loc_thr$resp_floor,
+      thr_icx_dose = loc_thr$icx_dose, thr_icx_level = loc_thr$icx_level,
+      thr_icx_mode = loc_thr$icx_mode, thr_icx_type = loc_thr$icx_type
+    ))
+  }
+  
+  d       <- in.fit$diag
+  loc_log <- isTRUE(d$log_fit)
+  loc_ed  <- in.fit$ED50_rel
+  
+  ed50_est   <- locNum(loc_ed[1]); ed50_lower <- locNum(loc_ed[3]); ed50_upper <- locNum(loc_ed[4])
+  ci_fold <- if (is.finite(ed50_lower) && is.finite(ed50_upper) && ed50_lower > 0)
+    ed50_upper / ed50_lower else NA_real_
+  loc_status <- if (!is.null(d$status)) d$status else "unknown"
+  loc_pot <- loc_potency(loc_status %in% c("ok", "imprecise_ed50"), ed50_est, loc_thr)
+  
+  data.table(
+    comp = in.comp, readout = in.readout, status = loc_status,
+    log_fit = loc_log,
+    weighted = isTRUE(d$weighted),
+    ed50 = ed50_est, ed50_se = locNum(loc_ed[2]),
+    ed50_se_scale = if (loc_log) "log" else "natural",
+    ed50_lower = ed50_lower, ed50_upper = ed50_upper, ci_fold = ci_fold,
+    npi_at_ed50 = locNum((1 + in.fit$fit_par[["Base"]]) / 2),
+    slope = locNum(in.fit$fit_par[["Slope"]]), base = locNum(in.fit$fit_par[["Base"]]),
+    cor_base_ed50 = locNum(d$cor_base_ed50), cor_slope_ed50 = locNum(d$cor_slope_ed50),
+    converged = if (is.null(d$converged)) NA else d$converged,
+    rse = locNum(d$rse), df = as.integer(locNum(d$df)),
+    logLik = locNum(d$logLik), AIC = locNum(d$AIC), lof_p = locNum(d$lof_p),
+    reportable = loc_status %in% c("ok", "imprecise_ed50"),
+    # --- headline potency: ED50_rel if the fit supports it, else the model-free ICx ---
+    potency = loc_pot$value,
+    potency_source = loc_pot$source,
+    # --- threshold metrics: the fallback ranking for non-reportable compounds ---
+    thr_top_dose    = loc_thr$top_dose,
+    thr_resp_at_top = loc_thr$resp_at_top,
+    thr_resp_floor  = loc_thr$resp_floor,
+    thr_icx_dose    = loc_thr$icx_dose,
+    thr_icx_level   = loc_thr$icx_level,
+    thr_icx_mode    = loc_thr$icx_mode,
+    thr_icx_type    = loc_thr$icx_type
+  )
+}
+
+## Plotting
+
+# Plot the violin-boxplot dose response as in the paper
+# The violin per dose is drawn from pooled single-cell data.
+# The points overlaid are medians per grouping provided as in.group.col (typically, grouped per well)
+myPlotDoseRespViolPaper <- function(in.dt,
+                                    in.xvar,
+                                    in.yvar,
+                                    in.group.col = NULL,
+                                    in.facet = NULL,
+                                    in.ylim = c(-1, 2.5),
+                                    in.xlab = NULL,
+                                    in.ylab = NULL,
+                                    in.color = "#A22819",
+                                    in.y.hline = c(0,1),
+                                    in.dot.skip = c("C-", "C+"),
+                                    ...) {
+  
+  locDaggr = in.dt[,
+                   .(varaggr = median(get(in.yvar))),
+                   by = c(in.group.col)]
+  
+  # A dot is one well median per plate. For a compound dose that is exactly one
+  # well per plate, so a dot reads as "one replicate". The controls do not work
+  # that way: a plate carries 16 neg and 8 pos wells against one per compound x
+  # dose. Layouts are disjoint, so three replicate plates carry a given compound,
+  # and the C- facet would stack 48 dots on a single x position against 3 per
+  # compound dose - their spread being well-to-well where the compound dots show
+  # plate-to-plate. Same mark, two meanings, 16x the visual weight.
+  #
+  # They are dropped rather than collapsed to per-plate means because myCalcNPI
+  # normalises every plate to its own control means: the plate mean of npi over
+  # neg cells is exactly 1 and over this readout's pos cells exactly 0, so a
+  # per-plate control dot would only redraw the y.hline it sits on. The violin
+  # still shows the control distributions; only the replicate layer is skipped.
+  if (length(in.dot.skip) && !is.null(in.facet))
+    locDaggr = locDaggr[!(as.character(get(in.facet)) %in% in.dot.skip)]
+  
+  p.out = ggplot(in.dt,
+                 aes(x = as.factor(get(in.xvar)),
+                     y = get(in.yvar))) +
+    geom_hline(yintercept = in.y.hline, linetype = 2, linewidth = 0.25) +
+    geom_point(data = locDaggr,
+               aes(x = as.factor(get(in.xvar)),
+                   y = varaggr),
+               position = position_jitter(width = .2, height = 0),
+               shape = 16,
+               size = 0.5,
+               alpha = 0.5) +
+    geom_violin(quantiles = c(0.25, 0.75), 
+                quantile.linetype = 1,
+                quantile.linewidth = 0.25,
+                linewidth = 0.25,
+                fill = NA) +
+    stat_summary(fun = "median",
+                 geom = "segment",
+                 mapping = aes(xend = after_stat(x) - 0.5, yend = after_stat(y)),
+                 position = position_nudge(x = 0.25),
+                 linewidth = 0.5,
+                 color = in.color) +
+    facet_grid(~get(in.facet),
+               scales = "free_x", 
+               space = "free_x") +
+    coord_cartesian(ylim = in.ylim) +
+    xlab(in.xlab) +
+    ylab(in.ylab) +
+    theme_classic() +
+    theme(strip.background = element_blank(), 
+          axis.text = element_text(size=6),
+          axis.title = element_text(size = 8),
+          strip.text = element_text(face="bold", size=8), 
+          axis.line = element_line(linewidth = 0.25),
+          axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+# Plot the dose response fit
+myPlotDoseRespFit <- function(in.fit,
+                              in.xlab = "",
+                              in.ylab = "") {
+  
+  loc_theme <- list(
+    theme_classic(),
+    theme(legend.position = "top",
+          legend.title = element_blank(),
+          strip.background = element_blank(),
+          axis.text = element_text(size = 6),
+          axis.title = element_text(size = 8),
+          strip.text = element_text(face = "bold", size = 8),
+          axis.line = element_line(linewidth = 0.25))
+  )
+  
+  # A failed fit is NULL. Degrade to a labelled empty panel instead of erroring,
+  # so the batch loop still writes a PDF for the compound — myDRfitSummary and
+  # myDRfitRow degrade the same way. Ticks are dropped: there is no curve, and the
+  # raw dose/response points are not passed to this function.
+  if (is.null(in.fit)) {
+    return(
+      ggplot() +
+        annotate("label", x = 0, y = 0, label = "fit failed \u2013 no model",
+                 color = "#a32d2d", fill = "white", size = 2.5, linewidth = 0) +
+        scale_x_continuous(breaks = NULL) +
+        scale_y_continuous(breaks = NULL) +
+        xlab(in.xlab) + ylab(in.ylab) +
+        loc_theme
+    )
+  }
+  
+  # read fit status; default to "ok" if diag missing (back-compatible)
+  loc_status <- if (!is.null(in.fit$diag$status)) in.fit$diag$status else "ok"
+  loc_trust  <- loc_status %in% c("ok", "imprecise_ed50")   # imprecise = show, but flagged
+  
+  loc_fit50 <- data.table(ED50_rel = in.fit$ED50_rel[1],
+                          STDerror_rel = in.fit$ED50_rel[2],
+                          Lower_rel = in.fit$ED50_rel[3],
+                          Upper_rel = in.fit$ED50_rel[4],
+                          y_at_ED50_rel = 1 - (1 - in.fit$fit_par[2])*.5,
+                          ED50_abs = in.fit$ED50_abs[1],
+                          STDerror_abs = in.fit$ED50_abs[2],
+                          Lower_abs = in.fit$ED50_abs[3],
+                          Upper_abs = in.fit$ED50_abs[4])
+  
+  # don't draw an absurdly wide rect even when "trusted"
+  # if the band spans > 2 orders of magnitude, it's not informative -> suppress
+  loc_band_ok <- loc_trust &&
+    is.finite(loc_fit50$Lower_rel) && is.finite(loc_fit50$Upper_rel) &&
+    (loc_fit50$Lower_rel > 0) &&
+    (loc_fit50$Upper_rel / loc_fit50$Lower_rel < 100)
+  
+  # base plot
+  p.out <- ggplot() +
+    geom_ribbon(data = in.fit$pred,
+                aes(x = x, y = y, ymin = Lower, ymax = Upper),
+                alpha = 0.5) +
+    geom_line(data = in.fit$pred,
+              aes(x = x, y = y),
+              linewidth = .5) +
+    geom_point(data = in.fit$data,
+               aes(x = x, y = y),
+               size = 2, shape = 1)
+  
+  # The panel spans the prediction grid, i.e. the tested range rounded up to the
+  # next decade. geom_vline/geom_rect TRAIN the x scale, so an ED50 extrapolated
+  # past the top dose used to stretch the axis and squash the data into a corner
+  # (101895/akt: ED50 = 209 uM on a 40 uM series pulled the panel out to 306 uM).
+  # Anything outside this range is therefore not drawn at all — silently clipping
+  # it would leave the reader hunting for a line that is not there — and
+  # coord_cartesian below keeps the panel fixed regardless.
+  # Left edge from the prediction grid (which fakes the zero dose as 1e-8 to fit
+  # the pseudo-log axis), right edge at the TOP TESTED DOSE — not at the grid's
+  # right edge, which runs a whole decade past the data (1e2 for a 40 uM series)
+  # and would leave a third of the panel showing pure extrapolation.
+  loc_xlim <- c(min(in.fit$pred$x, na.rm = TRUE),
+                max(in.fit$data$x, na.rm = TRUE))
+  loc_in_range <- function(x) is.finite(x) && x >= loc_xlim[1] && x <= loc_xlim[2]
+  
+  loc_ed50_shown <- loc_in_range(loc_fit50$ED50_rel)
+  loc_icx_note   <- NULL
+  loc_band_ok <- loc_band_ok && loc_ed50_shown &&
+    loc_in_range(loc_fit50$Lower_rel) && loc_in_range(loc_fit50$Upper_rel)
+  
+  #  ED50 band + line ONLY when trustworthy, finite-width and inside the panel
+  if (loc_band_ok) {
+    p.out <- p.out +
+      geom_rect(data = loc_fit50,
+                aes(xmin = Lower_rel, xmax = Upper_rel, ymin = -Inf, ymax = Inf),
+                fill = "#d36363", alpha = 0.2, linewidth = 0.5) +
+      geom_vline(data = loc_fit50,
+                 aes(xintercept = ED50_rel),
+                 linetype = 2, linewidth = 0.5, color = "#d36363") +
+      geom_hline(data = loc_fit50,
+                 aes(yintercept = y_at_ED50_rel),
+                 linetype = 2, linewidth = 0.5, color = "#d36363")
+  } else {
+    # under-identified / non-converged / lack-of-fit / absurd band:
+    # draw the ED50 line faint + dotted (indicative only), no band — but only if
+    # the estimate actually falls within the tested range
+    if (loc_ed50_shown) {
+      p.out <- p.out +
+        geom_vline(data = loc_fit50,
+                   aes(xintercept = ED50_rel),
+                   linetype = 3, linewidth = 0.4, color = "grey60", alpha = 0.6)
+    }
+    
+    # ED50_rel is not usable here, so mark the model-free ICx instead — the same
+    # fallback myDRfitRow reports as `potency`. Computed from the very points the
+    # fit saw (in.fit$data holds x = dose, y = response) and anchored to NPI = 1
+    # and the observed floor, so it lands inside the tested range by construction.
+    loc_thr <- tryCatch(myThreshMetric(in.fit$data, "x", "y"), error = function(e) NULL)
+    if (!is.null(loc_thr) && is.finite(loc_thr$icx_dose) &&
+        isTRUE(loc_thr$icx_type == "interpolated") && loc_in_range(loc_thr$icx_dose)) {
+      p.out <- p.out +
+        geom_vline(xintercept = loc_thr$icx_dose,
+                   linetype = 2, linewidth = 0.5, color = "#2b7a8c") +
+        geom_hline(yintercept = loc_thr$icx_level,
+                   linetype = 2, linewidth = 0.5, color = "#2b7a8c")
+      loc_icx_note <- sprintf("ICx = %.3g uM (model-free fallback)", loc_thr$icx_dose)
+    }
+  }
+  
+  # status annotation stamped top-left, colored by severity
+  loc_msg <- switch(loc_status,
+                    ok               = NULL,
+                    imprecise_ed50   = "wide CI \u2013 ED50 imprecise",
+                    under_identified = sprintf("ED50 not identifiable (r = %.2f)",
+                                               in.fit$diag$cor_base_ed50),
+                    lack_of_fit      = "poor fit \u2013 sigmoid shape wrong",
+                    not_converged    = "fit did not converge",
+                    degenerate = "ED50 SE non-finite \u2013 flat curve or unusable vcov",
+                    NULL)
+  
+  # an ED50 outside the tested range has no line on the plot; say so explicitly
+  if (!loc_ed50_shown) {
+    loc_off <- sprintf("ED50 %s tested range (%.3g uM)",
+                       if (is.finite(loc_fit50$ED50_rel) && loc_fit50$ED50_rel > loc_xlim[2])
+                         "above" else "below",
+                       loc_fit50$ED50_rel)
+    loc_msg <- if (is.null(loc_msg)) loc_off else paste(loc_msg, loc_off, sep = "\n")
+  }
+  
+  if (!is.null(loc_icx_note))
+    loc_msg <- if (is.null(loc_msg)) loc_icx_note else paste(loc_msg, loc_icx_note, sep = "\n")
+  
+  if (!is.null(loc_msg)) {
+    loc_col <- if (loc_status == "imprecise_ed50") "#8a6d1a" else "#a32d2d"
+    p.out <- p.out +
+      # bottom-left, not top-left: the curve starts at NPI ~ 1 on the left, so a
+      # top-left label sat right on top of the lowest-dose points. A decreasing
+      # sigmoid leaves the bottom-left corner empty. vjust < 0 lifts the label
+      # clear of the panel edge, and a multi-line message grows upwards from it.
+      annotate("label", x = -Inf, y = -Inf, hjust = -0.05, vjust = -0.2,
+               label = loc_msg, color = loc_col, fill = "white",
+               size = 2.5, linewidth = 0)
+  }
+  
+  # x-axis breaks from the compound's own dilution series, not a fixed grid: the
+  # top dose is 20 uM on P3 and 40 uM on P1/P2, so a hard-coded 100 was always off
+  # the end of the axis. Keep the decades that fall inside the tested range and
+  # label the top dose itself.
+  loc_xmax <- suppressWarnings(max(in.fit$data$x, na.rm = TRUE))
+  loc_breaks <- if (is.finite(loc_xmax) && loc_xmax > 0) {
+    loc_dec <- 10^seq(0, floor(log10(loc_xmax)))
+    sort(unique(c(0, loc_dec[loc_dec < loc_xmax], loc_xmax)))
+  } else c(0, 1, 10)
+  
+  p.out <- p.out +
+    scale_x_continuous(trans = scales::pseudo_log_trans(sigma = .1),
+                       breaks = loc_breaks) +
+    coord_cartesian(xlim = loc_xlim) +
+    xlab(in.xlab) + ylab(in.ylab) +
+    loc_theme
+  
+  return(p.out)
+}
+```
+
+# Read data
+
+```{r}
+source("../config.R")   # l_dirs: project paths
+
+l_par <- list(
+  dir_core = l_dirs$ic50,
+  cell_line = params$cell_line)
+
+# Load single cell data from all repeated plates
+s_tmp <- file.path(l_dirs$raw, l_par$cell_line)
+l_scf <- list.files(s_tmp, pattern = "dataSingleCell.csv.gz", full.names = T, recursive = T)
+
+v_plates <- basename(dirname(dirname(dirname(l_scf))))   # <cell>/<plate>/cp.out/output-data/
+
+# Load single cell data
+l_dat <- lapply(l_scf, myLoadData)
+
+# Calc NPI and z-score
+l_dat <- lapply(l_dat, myCalcNPI)
+names(l_dat) <- v_plates
+
+# Remove blank
+l_dat <- lapply(l_dat, function(x) x[!(comp == "blank")])
+```
+
+# Cell count
+
+```{r}
+# Calculate the cell count
+l_dat_ncells <- lapply(l_dat, function(d) {
+  d[,
+    .(ncells = .N),
+    by = .(comp,
+           comp.conc,
+           well.type,
+           Image_Metadata_Well)]
+})
+
+# single data.table
+dat_ncells <- rbindlist(l_dat_ncells, idcol = "plate")
+
+# Aggregate negative controls per plate
+dat_ncells_ctrl_neg <- dat_ncells[well.type %in% c("neg")]
+dat_ncells_ctrl_neg_aggr <- dat_ncells_ctrl_neg[,
+                                                .(ncells_ctrl_mn = mean(ncells)),
+                                                by = .(plate,
+                                                       well.type)]
+
+# Get ncells for compounds
+dat_ncells_comp <- dat_ncells[well.type == "compound"][,
+                                                       conc := as.numeric(gsub(".*_", "", comp.conc))]
+
+# Get ncells for the the highest tested dose
+dat_ncells_comp_max_conc <- dat_ncells_comp[,
+                                            .SD[which.max(conc)],
+                                            by = .(plate,
+                                                   comp)]
+
+# Add columns with neg ctrls for respective plates
+dat_ncells_comp_max_conc <- dat_ncells_comp_max_conc[dat_ncells_ctrl_neg_aggr[, 
+                                                                              .(plate, ncells_ctrl_mn)], 
+                                                     on = "plate"]
+# Extract the replicate number
+dat_ncells_comp_max_conc[,
+                         rep := as.numeric(gsub(".*R([0-9])A.*", "\\1", plate))]
+
+# calculate the log2 ratio of ncells with respectr to negative control
+dat_ncells_comp_max_conc[,
+                         log2_ncells_rat := log2(ncells/ncells_ctrl_mn)]
+
+# Flag cytotoxic compounds: at the highest tested dose the well holds fewer than
+# half the cells of that plate's negative control, i.e. log2 ratio < -1.
+# Flagged if ANY replicate plate falls below the line, not the median across them. 
+# The median is
+# kept alongside as tox_log2_ratio, so the two are distinguishable when they differ.
+# Note this counts cells per WELL, not per FOV: a field with no surviving cells
+# contributes no rows at all, so toxic wells legitimately show fewer FOVs (median
+# 10 vs 16 in controls) and the per-well total is the honest number. Dividing by
+# the FOV count would divide out part of the signal and understate toxicity.
+l_par$tox_log2_thresh <- -1
+
+dat_tox <- dat_ncells_comp_max_conc[,
+                                    .(tox_log2_ratio     = median(log2_ncells_rat),
+                                      tox_log2_ratio_min = min(log2_ncells_rat),
+                                      tox_n_rep          = .N),
+                                    by = .(comp)]
+
+dat_tox[,
+        toxic := tox_log2_ratio_min < l_par$tox_log2_thresh]
+
+cat(sprintf("Cytotoxic at the top dose (any replicate log2 ratio < %g): %d of %d compounds\n",
+            l_par$tox_log2_thresh, dat_tox[toxic == TRUE, .N], nrow(dat_tox)))
+```
+
+```{r, fig.width=10, fig.height=4}
+# Aux tab to plot vertical segments linking the highest and lowest ratios
+dat_aux <- dat_ncells_comp_max_conc[,
+                                    .(lo = min(log2_ncells_rat),
+                                      hi = max(log2_ncells_rat) ),
+                                    by = .(comp)]
+
+# carry the toxicity flag over so the linking segment can be coloured by it;
+# set as a literal vector, not an aes() mapping, to leave the colour scale free
+# for the replicate number
+dat_aux <- dat_aux[dat_tox[, .(comp, toxic)], on = "comp"]
+
+p_ncells <- ggplot(dat_ncells_comp_max_conc,
+                   aes(x = comp,
+                       y = log2_ncells_rat)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_hline(yintercept = -1, linetype = "dashed", color = "#CC3333") +
+  geom_segment(data = dat_aux,
+               aes(x = comp,
+                   y = lo, yend = hi),
+               color = ifelse(dat_aux$toxic, "#CC3333", "grey50")) +
+  geom_point(aes(color = as.factor(rep))) +
+  ggthemes::scale_color_colorblind(name = "Repeat") +
+  xlab("Compounds") +
+  ylab("log2(n_cells / n_cells_ctrl_neg)") +
+  ggtitle(sprintf("Cell count at the top dose; %d of %d compounds flagged cytotoxic (any replicate < %g)",
+                  dat_tox[toxic == TRUE, .N], nrow(dat_tox), l_par$tox_log2_thresh)) +
+  ggthemes::theme_few() +
+  theme(axis.text.x = element_blank())
+
+# Saved next to the per-compound dose-response PDFs. One file per cell line, not
+# per compound, hence no compound id in the name.
+s_tmp <- file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line), sprintf("%s-ncells-topdose.pdf", l_par$cell_line))
+ggsave(s_tmp, p_ncells, width = 10, height = 4, device = cairo_pdf)
+
+p_ncells
+```
+
+
+
+# Single compound
+
+```{r}
+l_par$comp = "403117"
+```
+
+## Cell count
+
+The same dose response, measured as the number of surviving cells per well instead of NPI. Four
+groups: the negative control, both positive controls, and the compound. Cell count has no readout,
+so unlike the NPI panels this one keeps `pos.erk` and `pos.akt` side by side.
+
+```{r}
+ii_comp <- l_par$comp
+
+# One row per well, controls + compound, across all plates. comp.aux is character
+# out of myPrepCountData; the ordered factor is set here, once, so the four facets
+# read neg -> pos.erk -> pos.akt -> compound regardless of merge order.
+l_dat_cnt <- lapply(l_dat, myPrepCountData, ii_comp)
+dat_cnt   <- rbindlist(l_dat_cnt, idcol = "plate")
+
+v_lev <- dat_cnt[match(c("neg", "pos.erk", "pos.akt", "compound"), well.type), comp.aux]
+dat_cnt[, comp.aux := factor(comp.aux, levels = v_lev[!is.na(v_lev)])]
+
+# Wells behind each group. The controls carry 16 (neg) and 8 (pos) wells per
+# plate against one per compound x dose, which is why their replicate dots are
+# skipped below, exactly as in the NPI violins.
+dat_cnt[, .(n_wells = .N, ncells_md = median(ncells)), by = .(comp.aux, conc)][order(comp.aux, conc)]
+```
+
+```{r fig.width=5, fig.height=3}
+# Violins over WELLS, not cells: a cell count is a per-well scalar, so each violin
+# is the spread of well counts at that dose across the replicate plates carrying
+# this compound - 3 wells per compound dose, 48 (C-) and 24 (C+) for the controls,
+# since only one of the three layouts holds any given compound. That is a
+# different unit from the NPI violins above, which pool single cells.
+#
+# The reference line is the median negative-control well, i.e. the same quantity
+# tox_log2_ratio divides by, so a dose sitting half way to the axis is roughly the
+# log2 = -1 cytotoxicity threshold.
+s_hline_cnt <- dat_cnt[well.type == "neg", median(ncells)]
+
+p_viol_cnt <- myPlotDoseRespViolPaper(in.dt = dat_cnt,
+                                      in.xvar = "conc",
+                                      in.yvar = "ncells",
+                                      in.group.col = c("comp.aux",
+                                                       "conc",
+                                                       "Image_Metadata_Well",
+                                                       "plate"),
+                                      in.facet = "comp.aux",
+                                      in.ylim = c(0, dat_cnt[, max(ncells)] * 1.05),
+                                      in.xlab = sprintf("Concentration [%s]", "uM"),
+                                      in.ylab = "Cells per well",
+                                      in.color = "#2a78d6",
+                                      in.y.hline = s_hline_cnt,
+                                      in.dot.skip = setdiff(levels(dat_cnt$comp.aux), ii_comp))
+
+p_viol_cnt
+```
+
+Raw counts, not a ratio, so the spread within a group also carries plate-to-plate seeding
+differences — small here (negative-control means of 540 / 548 / 538 cells across M000921's three P2
+replicates) but not guaranteed to be. `tox_log2_ratio` in the screen-wide "Cell count" section is
+the normalised view of the same measurement, and it is what the `toxic` flag is built from. Note also that no sigmoid is fitted
+here: `LL.3u`/`LL2.3u` pin the upper asymptote at 1, so fitting counts would need them normalised to
+the plate control first.
+
+
+## Dose response plot
+
+```{r}
+ii_comp <- l_par$comp
+
+# Prepare the data for the dose-response plot of a single compound:
+# No aggregation; still single-cell data for violin plots! 
+l_dat_plot_akt <- lapply(l_dat, myPrepPlotData, ii_comp, "akt")
+l_dat_plot_erk <- lapply(l_dat, myPrepPlotData, ii_comp, "erk")
+
+dat_plot_akt <- rbindlist(l_dat_plot_akt, idcol = "plate")
+dat_plot_erk <- rbindlist(l_dat_plot_erk, idcol = "plate")
+```
+
+
+```{r fig.width=4, fig.height=5}
+# The violins are plotted from pooled (from all FOVs across multiple plates) single-cell data per dose
+# The dots are one well median per plate, i.e. one dot per replicate. They are drawn for the
+# compound only: in.dot.skip suppresses them on the C-/C+ facets, where a well is not a replicate.
+p_viol_erk <- myPlotDoseRespViolPaper(in.dt = dat_plot_erk, 
+                                      in.xvar = "conc",
+                                      in.yvar = "npi_erk",
+                                      in.group.col = c("comp.aux",
+                                                       "conc",
+                                                       "Image_Metadata_Well",
+                                                       "plate"),
+                                      in.facet = "comp.aux",
+                                      in.ylim = c(-1, 2.5),
+                                      in.xlab = sprintf("Concentration [%s]", "uM"),
+                                      in.ylab = "NPI C/N ERK-KTR",
+                                      in.color = "#A22819",
+                                      in.y.hline = c(0,1))
+
+p_viol_akt <- myPlotDoseRespViolPaper(in.dt = dat_plot_akt, 
+                                      in.xvar = "conc",
+                                      in.yvar = "npi_akt",
+                                      in.group.col = c("comp.aux",
+                                                       "conc",
+                                                       "Image_Metadata_Well",
+                                                       "plate"),
+                                      in.facet = "comp.aux",
+                                      in.ylim = c(-1, 2.5),
+                                      in.xlab = sprintf("Concentration [%s]", "uM"),
+                                      in.ylab = "NPI C/N AKT-KTR",
+                                      in.color = "#7DC34D",
+                                      in.y.hline = c(0,1))
+
+p_viol <- ggpubr::ggarrange(
+  p_viol_erk, p_viol_akt,
+  ncol = 1)
+
+s_tmp <- file.path(l_par$dir_core, "output-plots", 
+                   sprintf("output-plots-%s", l_par$cell_line), 
+                   sprintf("%s-%s-2h-npi.pdf", l_par$cell_line, l_par$comp))
+ggsave(s_tmp, p_viol, width = 3.5, height = 5)
+
+p_viol
+```
+
+
+## Fit a model to the dose response
+
+```{r}
+# Data for fitting aggregated: single-cells -> well averages.
+# Positive and negative controls are omitted.
+# The negative control is omitted because we fix the model at NPI=1 at zero concentration
+dat_4fit_erk <- myPrepFitData(dat_plot_erk, "erk")
+dat_4fit_akt <- myPrepFitData(dat_plot_akt, "akt")
+
+# Fit
+res_fit_akt <- myDRfit(dat_4fit_akt[["conc"]],
+                       dat_4fit_akt[["npi_akt"]],
+                       inW = dat_4fit_akt[["ncells"]],
+                       inDx = 0.1, 
+                       inCI = 0.95, 
+                       inLogFit = T, 
+                       inLogPred = T)
+
+res_fit_erk <- myDRfit(dat_4fit_erk[["conc"]],
+                       dat_4fit_erk[["npi_erk"]],
+                       inW = dat_4fit_erk[["ncells"]],
+                       inDx = 0.1, 
+                       inCI = 0.95, 
+                       inLogFit = T, 
+                       inLogPred = T)
+```
+
+## Plot the fitted dose response
+
+```{r}
+# Elements of the plot:
+#
+# - Circles indicate the mean ERK-KTR ratio per plate.
+# - Solid lines are a fit of a 3-parameter log-logistic dose response function.
+#   We use the default non-robust least squares estimation ("mean") method to fit the dose response to the mean.
+# - RED dashed lines indicate the relative ED50 (=IC50) estimated from the model.
+# - Shaded RED regions indicate 95% CI for the prediction of the relative ED50 from the fit.
+# - BLUE dashed lines indicate the absolute ED50 estimated from the model.
+
+p_fit_erk <- myPlotDoseRespFit(in.fit = res_fit_erk,
+                               in.xlab = sprintf("Concentration [%s]", "uM"),
+                               in.ylab = "NPI C/N ERK-KTR")
+
+p_fit_akt <- myPlotDoseRespFit(in.fit = res_fit_akt,
+                               in.xlab = sprintf("Concentration [%s]", "uM"),
+                               in.ylab = "NPI C/N Akt-KTR")
+
+p_fit <- ggpubr::ggarrange(
+  p_fit_erk, p_fit_akt,
+  ncol = 1)
+
+s_tmp <- file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line), sprintf("%s-%s-2h-dr.pdf", l_par$cell_line, l_par$comp))
+ggsave(s_tmp, p_fit, width = 4, height = 5, device = cairo_pdf)
+
+p_fit
+```
+
+## Fit summary for ERK
+
+```{r}
+myDRfitSummary(in.fit = res_fit_erk, 
+               in.comp = ii_comp, 
+               in.digits = 4,
+               in.data = dat_4fit_erk, 
+               in.dose.col = "conc",
+               in.resp.col = "npi_erk", 
+               in.thresh.level = NULL)
+
+mySaveSummary(in.fit = res_fit_erk,
+              in.data = dat_4fit_erk,
+              in.cell = l_par$cell_line,
+              in.comp = ii_comp, 
+              in.dose.col = "conc",
+              in.resp.col = "npi_erk", 
+              in.dir = file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line)))
+```
+
+## Fit summary for AKT
+
+```{r}
+myDRfitSummary(in.fit = res_fit_akt, in.comp = ii_comp, 
+               in.digits = 4,
+               in.data = dat_4fit_akt, 
+               in.dose.col = "conc",
+               in.resp.col = "npi_akt", 
+               in.thresh.level = NULL)
+
+mySaveSummary(in.fit = res_fit_akt,
+              in.data = dat_4fit_akt,
+              in.cell = l_par$cell_line,
+              in.comp = ii_comp, 
+              in.dose.col = "conc",
+              in.resp.col = "npi_akt", 
+              in.dir = file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line)))
+```
+
+
+# Loop over compounds
+
+
+```{r}
+# All compounds across all plates: compound sets are
+# disjoint across the P1/P2/P3 layouts.
+# lapply rather than rbindlist(l_dat) to avoid materialising
+# a ~1.7M-row copy just to collect names. Sorted so the loop order is stable.
+comps <- sort(unique(unlist(lapply(l_dat,
+                                   function(x) x[well.type == "compound", unique(comp)]))))
+
+fit_rows_akt <- vector("list", length(comps))
+fit_rows_erk <- vector("list", length(comps))
+loop_ii    <- 0L
+
+for (ii_comp in comps) {
+  cat("Compound ", ii_comp, "\n")
+  
+  # Prepare the data for the dose-response plot:
+  # no aggregation, still single-cell data
+  # Prepare the data for the dose-response plot of a single compound:
+  # No aggregation; still single-cell data for violin plots! 
+  l_dat_plot_akt <- lapply(l_dat, myPrepPlotData, ii_comp, "akt")
+  l_dat_plot_erk <- lapply(l_dat, myPrepPlotData, ii_comp, "erk")
+  
+  dat_plot_akt <- rbindlist(l_dat_plot_akt, idcol = "plate")
+  dat_plot_erk <- rbindlist(l_dat_plot_erk, idcol = "plate")
+  
+  # Data for fitting aggregated: single-cells -> well averages.
+  # Positive and negative controls are omitted.
+  # The negative control is omitted because we fix the model at NPI=1 at zero concentration
+  dat_4fit_akt <- myPrepFitData(dat_plot_akt, "akt")
+  dat_4fit_erk <- myPrepFitData(dat_plot_erk, "erk")
+  
+  # Fit
+  res_fit_akt <- myDRfit(dat_4fit_akt[["conc"]],
+                         dat_4fit_akt[["npi_akt"]],
+                         inW = dat_4fit_akt[["ncells"]],
+                         inDx = 0.1, 
+                         inCI = 0.95, 
+                         inLogFit = T, 
+                         inLogPred = T)
+  
+  res_fit_erk <- myDRfit(dat_4fit_erk[["conc"]],
+                         dat_4fit_erk[["npi_erk"]],
+                         inW = dat_4fit_erk[["ncells"]],
+                         inDx = 0.1, 
+                         inCI = 0.95, 
+                         inLogFit = T, 
+                         inLogPred = T)
+  
+  # Plot
+  p_fit_erk <- myPlotDoseRespFit(in.fit = res_fit_erk,
+                                 in.xlab = sprintf("Concentration [%s]", "uM"),
+                                 in.ylab = "NPI C/N ERK-KTR")
+  
+  p_fit_akt <- myPlotDoseRespFit(in.fit = res_fit_akt,
+                                 in.xlab = sprintf("Concentration [%s]", "uM"),
+                                 in.ylab = "NPI C/N Akt-KTR")
+  
+  p_fit <- ggpubr::ggarrange(
+    p_fit_erk, p_fit_akt,
+    ncol = 1)
+  
+  # Save the fitted plot
+  s_tmp <- file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line), sprintf("%s-%s-2h-dr.pdf", l_par$cell_line, ii_comp))
+  ggsave(s_tmp, p_fit, width = 4, height = 5, device = cairo_pdf)
+  
+  # NPI violins, the same pair the "Dose response plot" section draws. Note the
+  # readout-specific tables: dat_plot_erk for ERK (C+ = Cobimetinib) and
+  # dat_plot_akt for AKT (C+ = AZD5363/GDC0941). Taller than p_fit because two
+  # stacked violin panels at height 5 leave each one squashed.
+  p_viol_erk <- myPlotDoseRespViolPaper(in.dt = dat_plot_erk,
+                                        in.xvar = "conc",
+                                        in.yvar = "npi_erk",
+                                        in.group.col = c("comp.aux",
+                                                         "conc",
+                                                         "Image_Metadata_Well",
+                                                         "plate"),
+                                        in.facet = "comp.aux",
+                                        in.ylim = c(-1, 2.5),
+                                        in.xlab = sprintf("Concentration [%s]", "uM"),
+                                        in.ylab = "NPI C/N ERK-KTR",
+                                        in.color = "#A22819",
+                                        in.y.hline = c(0,1))
+  
+  p_viol_akt <- myPlotDoseRespViolPaper(in.dt = dat_plot_akt,
+                                        in.xvar = "conc",
+                                        in.yvar = "npi_akt",
+                                        in.group.col = c("comp.aux",
+                                                         "conc",
+                                                         "Image_Metadata_Well",
+                                                         "plate"),
+                                        in.facet = "comp.aux",
+                                        in.ylim = c(-1, 2.5),
+                                        in.xlab = sprintf("Concentration [%s]", "uM"),
+                                        in.ylab = "NPI C/N AKT-KTR",
+                                        in.color = "#7DC34D",
+                                        in.y.hline = c(0,1))
+  
+  p_viol <- ggpubr::ggarrange(
+    p_viol_erk, p_viol_akt,
+    ncol = 1)
+  
+  s_tmp <- file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line), sprintf("%s-%s-2h-dr-viol-npi.pdf", l_par$cell_line, ii_comp))
+  ggsave(s_tmp, p_viol, width = 3.5, height = 5, device = cairo_pdf)
+  
+  # Cell-count violins, as in "Single compound > Cell count": four facets, one
+  # row per well, controls' replicate dots skipped. Wider than the NPI violins
+  # because this panel carries a fourth facet.
+  dat_cnt <- rbindlist(lapply(l_dat, myPrepCountData, ii_comp), idcol = "plate")
+  
+  v_lev <- dat_cnt[match(c("neg", "pos.erk", "pos.akt", "compound"), well.type), comp.aux]
+  dat_cnt[, comp.aux := factor(comp.aux, levels = v_lev[!is.na(v_lev)])]
+  
+  p_viol_cnt <- myPlotDoseRespViolPaper(in.dt = dat_cnt,
+                                        in.xvar = "conc",
+                                        in.yvar = "ncells",
+                                        in.group.col = c("comp.aux",
+                                                         "conc",
+                                                         "Image_Metadata_Well",
+                                                         "plate"),
+                                        in.facet = "comp.aux",
+                                        in.ylim = c(0, dat_cnt[, max(ncells)] * 1.05),
+                                        in.xlab = sprintf("Concentration [%s]", "uM"),
+                                        in.ylab = "Cells per well",
+                                        in.color = "#2a78d6",
+                                        in.y.hline = dat_cnt[well.type == "neg", median(ncells)],
+                                        in.dot.skip = setdiff(levels(dat_cnt$comp.aux), ii_comp))
+  
+  s_tmp <- file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line), sprintf("%s-%s-2h-dr-viol-ncells.pdf", l_par$cell_line, ii_comp))
+  ggsave(s_tmp, p_viol_cnt, width = 5, height = 3, device = cairo_pdf)
+  
+  # Save fit summary
+  mySaveSummary(in.fit = res_fit_akt,
+                in.data = dat_4fit_akt,
+                in.cell = l_par$cell_line,
+                in.comp = ii_comp, 
+                in.dose.col = "conc",
+                in.resp.col = "npi_akt", 
+                in.dir = file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line)))
+  
+  mySaveSummary(in.fit = res_fit_erk,
+                in.data = dat_4fit_erk,
+                in.cell = l_par$cell_line,
+                in.comp = ii_comp, 
+                in.dose.col = "conc",
+                in.resp.col = "npi_erk", 
+                in.dir = file.path(l_par$dir_core, "output-plots", sprintf("output-plots-%s", l_par$cell_line)))
+  
+  
+  # Store rows with fits
+  # build the row (handles NULL fit)
+  loop_ii <- loop_ii + 1L
+  fit_rows_akt[[loop_ii]] <- myDRfitRow(res_fit_akt,
+                                        in.comp    = ii_comp,
+                                        in.readout = "AKT",
+                                        in.data    = dat_4fit_akt,
+                                        in.dose.col = "conc",
+                                        in.resp.col = "npi_akt", 
+                                        in.thresh.level = NULL)
+  
+  fit_rows_erk[[loop_ii+1L]] <- myDRfitRow(res_fit_erk,
+                                           in.comp    = ii_comp,
+                                           in.readout = "ERK",
+                                           in.data    = dat_4fit_erk,
+                                           in.dose.col = "conc",
+                                           in.resp.col = "npi_erk", 
+                                           in.thresh.level = NULL)
+}
+```
+
+```{r}
+# Gather the results and save tables with fits
+fit_all_akt <- rbindlist(fit_rows_akt)
+fit_all_erk <- rbindlist(fit_rows_erk)
+
+# Attach the cytotoxicity flag from the "Cell count" section, so a compound whose
+# apparent potency is really cell loss can be told apart in the screen table.
+# all.x keeps every fitted compound; one absent from dat_tox gets NA.
+fit_all_akt <- merge(fit_all_akt, dat_tox, by = "comp", all.x = TRUE)
+fit_all_erk <- merge(fit_all_erk, dat_tox, by = "comp", all.x = TRUE)
+
+# One run now covers the whole screen — comps spans every compound on all nine
+# plates 
+# Each row still carries its own series in
+# comp, and its own top dose in thr_top_dose, so nothing is lost by dropping it.
+# NOTE: writes to fits_<cell>_<readout>.csv, a NEW name.
+fwrite(ARCOS:::keepSignifDig(fit_all_akt, 4), file = file.path(l_par$dir_core, "output-data", sprintf("output-data-%s", l_par$cell_line), sprintf("fits_%s_akt.csv", l_par$cell_line)))
+fwrite(ARCOS:::keepSignifDig(fit_all_erk, 4), file = file.path(l_par$dir_core, "output-data", sprintf("output-data-%s", l_par$cell_line), sprintf("fits_%s_erk.csv", l_par$cell_line)))
+```
+

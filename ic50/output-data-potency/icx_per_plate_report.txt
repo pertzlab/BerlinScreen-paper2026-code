@@ -1,0 +1,82 @@
+Sourced 12 functions from 01-fit-dose-response.Rmd
+
+== M000921 ==
+9 plates, 94 compounds
+
+== MM121224 ==
+9 plates, 94 compounds
+
+== A2058 ==
+3 plates, 30 compounds
+
+== A375 ==
+3 plates, 30 compounds
+
+All-dose pooled ICx vs fits CSV: 496 rows; type agrees 496; value agrees (4 signif) 477 of 477 finite
+Lost doses (median log2 cells vs DMSO < -1): entries with >= 1 lost dose 280 of 496; mode 'rebound': metrics on surviving doses for 2 entries; inhibition only at lost doses: 112 entries
+   cell_line   comp readout floor_all floor_used icx_all icx_type_all icx_used
+      <char> <char>  <char>     <num>      <num>   <num>       <char>    <num>
+1:     A2058 406863     erk      1.21     0.0462  0.0391  nonmonotone    0.044
+2:     A2058 406863     akt      0.57     0.4610  0.0391  nonmonotone    0.045
+       icx_type
+         <char>
+1: interpolated
+2: interpolated
+Bracket contains pooled ICx (interpolated rows): 477 of 477 
+
+==== Interp entries of potency_table (n = 252 ) ====
+Plates interpolating (own level):
+
+  1   2   3 
+  1  15 236 
+Plates interpolating (pooled level):
+
+  1   2   3 
+  1  17 234 
+Per-plate fold range (max/min), own level, n>=2:
+    0%    25%    50%    75%    90%   100% 
+  1.00   1.11   1.25   2.07  10.08 110.60 
+Per-plate fold range, pooled level, n>=2:
+    0%    25%    50%    75%    90%   100% 
+  1.00   1.12   1.23   2.97  10.98 180.10 
+pIC50 SD across plates (own level):
+   0%   25%   50%   75%   90%  100% 
+0.002 0.024 0.051 0.176 0.541 1.226 
+Pooled ICx inside the per-plate min-max (n>=2): 225 of 251 (the per-plate range is no longer shown; see the envelope)
+
+Replicate envelope at the pooled level (the range shown in the tables):
+  low end: 
+interpolated    lt_bottom 
+         236           16 
+  high end: 
+interpolated 
+         252 
+  pooled ICx inside the envelope: 252 of 252 
+  fold width (both ends interpolated), median by cell line, envelope vs per-plate:
+Key: <cell_line>
+   cell_line     n envelope per_plate
+      <char> <int>    <num>     <num>
+1:     A2058    23    13.17     19.40
+2:      A375    28     4.70      2.83
+3:   M000921   115     1.17      1.15
+4:  MM121224    70     1.22      1.25
+
+Why plates fail to interpolate (own level), interp entries:
+
+  lt_bottom nonmonotone 
+         16           1 
+
+Examples (Table S8 interp entries):
+       comp cell_line readout              display     n      R1      R2      R3  fold env_fold display_pic50
+     <char>    <char>  <char>               <char> <int>   <num>   <num>   <num> <num>    <num>        <char>
+  1: 100259   M000921     akt       5.8* (5.4–5.9)     3  5.5500  5.7600  5.6500  1.04     1.08   5.24 ± 0.01
+  2: 100259  MM121224     erk       5.2* (5.1–5.3)     3  5.3400  5.2200  5.1100  1.04     1.02   5.29 ± 0.01
+  3: 102353  MM121224     akt          12* (10–14)     3 10.8000 13.1000 11.0000  1.21     1.23   4.93 ± 0.05
+  4: 102353  MM121224     erk          9* (8.6–14)     3  8.2700 12.9000  9.2100  1.56     1.53   5.05 ± 0.10
+  5: 103994   M000921     akt       1.9* (1.9–2.3)     3  2.1900  2.0000  1.9000  1.15     1.16   5.71 ± 0.03
+ ---                                                                                                         
+170: 712720  MM121224     erk 0.059* (0.055–0.062)     3  0.0581  0.0558  0.0618  1.11     1.12   7.23 ± 0.02
+171: 712917   M000921     akt         5* (4.6–5.9)     3  5.8200  5.0600  4.4100  1.32     1.26   5.30 ± 0.06
+172: 712917   M000921     erk         6.2* (6–7.1)     3  6.8800  6.2000  6.1800  1.11     1.17   5.21 ± 0.03
+173: 712976   M000921     akt       6.8* (6.7–7.2)     3  6.9600  6.7800  6.7600  1.03     1.07   5.17 ± 0.01
+174: 712976  MM121224     akt       8.3* (7.9–9.4)     3  8.2400  8.0600  8.8800  1.10     1.17   5.08 ± 0.02

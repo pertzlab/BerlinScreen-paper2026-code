@@ -1,0 +1,77 @@
+Sourced 12 functions from 01-fit-dose-response.Rmd; rules from 05-potency-table.R (eff 0.80/0.50, plateau_cut 0.5)
+
+== M000921 ==
+9 plates, 94 compounds
+
+== MM121224 ==
+9 plates, 94 compounds
+
+== A2058 ==
+3 plates, 30 compounds
+
+== A375 ==
+3 plates, 30 compounds
+
+==== Control misclassification at npi < 0.5 (mean over plates) ====
+   cell_line readout n_plates neg_called_inh neg_called_inh_max pos_not_inh
+      <char>  <char>    <int>          <num>              <num>       <num>
+1:   M000921     erk        9          0.191              0.200       0.091
+2:   M000921     akt        9          0.181              0.202       0.093
+3:  MM121224     erk        9          0.153              0.165       0.100
+4:  MM121224     akt        9          0.176              0.196       0.135
+5:     A2058     erk        3          0.273              0.283       0.208
+6:     A2058     akt        3          0.125              0.135       0.021
+7:      A375     erk        3          0.330              0.332       0.195
+8:      A375     akt        3          0.303              0.305       0.290
+   pos_not_inh_max window low_separation
+             <num>  <num>         <lgcl>
+1:           0.107  0.718          FALSE
+2:           0.101  0.726          FALSE
+3:           0.148  0.747          FALSE
+4:           0.204  0.689          FALSE
+5:           0.215  0.518           TRUE
+6:           0.023  0.854          FALSE
+7:           0.211  0.475           TRUE
+8:           0.305  0.407           TRUE
+
+fnpi of control wells (should be ~1 for neg, ~0 for pos; per-well mean over plates):
+    cell_line readout well.type fnpi_mean fnpi_sd n_wells
+       <char>  <char>    <char>     <num>   <num>   <int>
+ 1:     A2058     akt       neg     0.999   0.041      48
+ 2:     A2058     akt   pos.akt     0.000   0.011      24
+ 3:     A2058     erk       neg     0.997   0.095      48
+ 4:     A2058     erk   pos.erk     0.000   0.034      24
+ 5:      A375     akt       neg     1.000   0.051      48
+ 6:      A375     akt   pos.akt     0.000   0.045      24
+ 7:      A375     erk       neg     1.000   0.032      48
+ 8:      A375     erk   pos.erk     0.000   0.031      24
+ 9:   M000921     akt       neg     1.000   0.033     144
+10:   M000921     akt   pos.akt     0.000   0.021      72
+11:   M000921     erk       neg     1.000   0.035     144
+12:   M000921     erk   pos.erk    -0.001   0.021      72
+13:  MM121224     akt       neg     0.998   0.050     144
+14:  MM121224     akt   pos.akt     0.000   0.063      72
+15:  MM121224     erk       neg     0.999   0.026     144
+16:  MM121224     erk   pos.erk     0.004   0.097      72
+
+NPI refit vs fits CSV: 496 rows; status agrees 496; ED50 agrees (0.1%) 496 of 496; ICx agrees 477 of 477
+
+==== Fraction endpoint: status and rule outcome ====
+Key: <status>
+             status A2058  A375 M000921 MM121224
+             <char> <int> <int>   <int>    <int>
+1:       degenerate     2     0       2        2
+2:   imprecise_ed50     2     5       1        3
+3:      lack_of_fit     1     3     101       47
+4:               ok    13    19      68      115
+5: under_identified    42    33      16       21
+Key: <estimate_type>
+   estimate_type A2058  A375 M000921 MM121224
+          <char> <int> <int>   <int>    <int>
+1: censored_high     7     9      19       23
+2:  censored_low    17     0       1        0
+3:           fit     8    13      48       94
+4:        interp    28    24     109       56
+5:          none     0    14      11       15
+
+Wrote fraction_controls.csv, fraction_wells.csv, fraction_endpoint.csv ( 496 rows )

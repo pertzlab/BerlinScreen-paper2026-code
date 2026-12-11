@@ -1,0 +1,28 @@
+{
+  "upload_type": "software",
+  "title": "BerlinScreen: IC50 analysis and hit clustering",
+  "description": "<p>Analysis code for the paper by Karpouchtsi, Dürr et al. on the high-content screen of 25,696 natural, synthetic and drug-repurposing compounds for acute suppression of ERK and AKT reporter activity in melanoma cells. From the single-cell imaging data it produces the dose-response fits of the IC50 screen (Table 1, Supplementary Table S8, Supplementary Data S1, Supplementary Figure S4) and the clustering of the counter-screen hits (Supplementary Figure S3). The single-cell data are archived separately on Zenodo; see README.md.</p>",
+  "creators": [
+    {
+      "name": "Dobrzyński, Maciej",
+      "affiliation": "Institute of Cell Biology, University of Bern",
+      "orcid": "0000-0002-0208-7758"
+    },
+    {
+      "name": "John, Anika",
+      "affiliation": "Institute of Cell Biology, University of Bern",
+      "orcid": "0009-0000-0902-2183"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "melanoma",
+    "high-content screening",
+    "ERK",
+    "AKT",
+    "kinase translocation reporter",
+    "dose-response",
+    "IC50"
+  ]
+}

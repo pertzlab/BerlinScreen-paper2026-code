@@ -1,0 +1,70 @@
+Table S8: 48 compounds
+496 fit rows, 4 cell lines, 94 compounds
+
+Entries with >= 1 lost dose: 280 of 496; model-free metrics on surviving doses for 2 (applied); inhibition only at lost doses: 112
+
+==== Rule 1 (efficacy) ====
+floor >= 0.80 -> no effect; 0.50 <= floor < 0.80 -> > top dose; else continue
+
+Toxic flag among rule-1 calls, whole screen:
+           toxic
+rule        FALSE TRUE
+  continue    124  280
+  gt_top       40   21
+  no_effect    26    5
+
+Screen-wide calls where the floor comes from below the planned top dose (top dose lost to missing wells): 6 of 92 
+
+==== Rule 2 (plateau) diagnostics, reportable fits passing rule 1 ====
+n = 181 (with an interpolated ICx: 180 )
+base_gap quantiles:
+    0%    10%    25%    50%    75%    90%    95%   100% 
+-2.325 -0.007  0.056  0.179  0.423  0.901  1.444  5.466 
+ed50 / icx quantiles:
+          0%          10%          25%          50%          75%          90% 
+1.460000e-01 9.630000e-01 1.053000e+00 1.230000e+00 1.565000e+00 3.074000e+00 
+         95%         100% 
+3.898000e+00 1.903207e+11 
+cor(base_gap, log2(ed50/icx)) = -0.06 
+cut 0.25: 75 fits switch to ICx (screen-wide), 0 have base_gap > cut but no interpolated ICx
+cut 0.50: 33 fits switch to ICx (screen-wide), 0 have base_gap > cut but no interpolated ICx
+
+==== Potency table ====
+plateau_cut = 0.5  
+   estimate_type       rule_applied     N
+          <char>             <char> <int>
+1: censored_high    efficacy_gt_top    61
+2:  censored_low      icx_lt_bottom     9
+3:  censored_low   low_end_censored     3
+4:           fit                fit   140
+5:        interp    high_end_to_icx     3
+6:        interp   icx_interpolated   215
+7:        interp   imprecise_to_icx     1
+8:        interp     plateau_to_icx    33
+9:          none efficacy_no_effect    31
+Reportable fits above the highest dose with data (high-end rule):
+Key: <cell_line, comp, readout>
+     comp cell_line readout         status     ed50 top_with_data base_gap
+   <char>    <char>  <char>         <char>    <num>         <num>    <num>
+1: 404502      A375     erk imprecise_ed50 1.63e+12            40    -2.33
+2: 407143      A375     akt imprecise_ed50 3.34e+06            40     0.32
+3: 101895  MM121224     erk imprecise_ed50 3.88e+09            40    -0.74
+      rule_applied display
+            <char>  <char>
+1: high_end_to_icx    8.6*
+2: high_end_to_icx     22*
+3: high_end_to_icx    6.4*
+Plateau switches (base_gap > 0.5 ): 33 
+Reportable fits below the second-lowest dose (low-end censored):
+Key: <cell_line, comp, readout>
+     comp cell_line readout         status   ed50           ci ed50_se display
+   <char>    <char>  <char>         <char>  <num>       <char>   <num>  <char>
+1: 406066     A2058     erk             ok 0.0376  0.0091–0.16    0.69 < 0.078
+2: 406435     A2058     erk imprecise_ed50 0.0100 0.00018–0.54    1.96 < 0.078
+3: 406863     A2058     akt             ok 0.0761   0.045–0.13    0.26 < 0.078
+Interpolated ICx between the lowest and second-lowest dose (kept as interp): 6 
+
+Interp uncertainty: 252 replicate envelopes, all containing the estimate; low end '<' 16, high end '>' 0
+
+Wrote output-data-potency/potency_table.csv ( 496 rows )
+ed50_se_um is an approximation (delta method, ED50 x SE(ln ED50)), given only where SE(ln ED50) <= 0.5 

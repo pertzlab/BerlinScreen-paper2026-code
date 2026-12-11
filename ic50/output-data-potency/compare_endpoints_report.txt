@@ -1,0 +1,67 @@
+==== Endpoint categories (rows: mean response, cols: fraction responding) ====
+               fraction
+mean            censored_high censored_low fit interp none
+  censored_high            48            0   2      1   10
+  censored_low              1            9   1      1    0
+  fit                       1            0 111     28    0
+  interp                    7            9  49    187    0
+  none                      1            0   0      0   30
+
+==== Agreement (fold = fraction EC50 / mean-response potency; 1 step = 2-fold) ====
+All pairs:
+       n pct_within_1 pct_within_2 median_fold iqr_fold_lo iqr_fold_hi
+   <int>        <num>        <num>       <num>       <num>       <num>
+1:   375         95.7         98.1       0.992       0.868        1.14
+   pct_frac_higher
+             <num>
+1:            48.8
+Excluding low-separation cell line x readouts (A2058 ERK, A375 ERK/AKT):
+       n pct_within_1 pct_within_2 median_fold iqr_fold_lo iqr_fold_hi
+   <int>        <num>        <num>       <num>       <num>       <num>
+1:   325           96         98.8       0.999       0.867        1.13
+   pct_frac_higher
+             <num>
+1:            49.8
+By cell line x readout:
+   cell_line readout low_separation     n pct_within_1 pct_within_2 median_fold
+      <char>  <char>         <lgcl> <int>        <num>        <num>       <num>
+1:     A2058     akt          FALSE    20         75.0         85.0       1.150
+2:     A2058     erk           TRUE    14         85.7         85.7       0.966
+3:      A375     akt           TRUE    18         94.4         94.4       1.000
+4:      A375     erk           TRUE    18        100.0        100.0       0.980
+5:   M000921     akt          FALSE    81         97.5         98.8       1.020
+6:   M000921     erk          FALSE    74         98.6        100.0       0.991
+7:  MM121224     akt          FALSE    82         96.3        100.0       0.911
+8:  MM121224     erk          FALSE    68         97.1        100.0       1.040
+   iqr_fold_lo iqr_fold_hi pct_frac_higher
+         <num>       <num>           <num>
+1:       1.050        1.79            80.0
+2:       0.893        1.17            35.7
+3:       0.872        1.15            50.0
+4:       0.872        1.12            38.9
+5:       0.917        1.10            54.3
+6:       0.892        1.17            45.9
+7:       0.756        1.06            35.4
+8:       0.925        1.17            57.4
+By estimate types (mean / fraction):
+   mean_type frac_type     n pct_within_1 pct_within_2 median_fold iqr_fold_lo
+      <char>    <char> <int>        <num>        <num>       <num>       <num>
+1:    interp    interp   187         94.7         96.3       1.030       0.943
+2:    interp       fit    49         95.9        100.0       1.160       1.040
+3:       fit       fit   111         96.4        100.0       0.946       0.850
+4:       fit    interp    28        100.0        100.0       0.784       0.688
+   iqr_fold_hi pct_frac_higher
+         <num>           <num>
+1:       1.130            55.6
+2:       1.350            77.6
+3:       1.060            36.0
+4:       0.861             3.6
+Table S8 entries only:
+       n pct_within_1 pct_within_2 median_fold iqr_fold_lo iqr_fold_hi
+   <int>        <num>        <num>       <num>       <num>       <num>
+1:   253         94.1         97.2       0.976       0.857        1.13
+   pct_frac_higher
+             <num>
+1:            43.5
+
+Wrote output-plots-potency/endpoint_comparison.pdf and endpoint_comparison.csv

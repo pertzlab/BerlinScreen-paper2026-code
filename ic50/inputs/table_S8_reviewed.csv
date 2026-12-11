@@ -1,0 +1,385 @@
+library,comp,name,cell_line,readout,value,cell_loss_note
+NPL,710573,(+)-Altholactone,MM121224,erk,1.45 (1.1–1.9),moderately toxic at IC50
+NPL,710573,(+)-Altholactone,MM121224,akt,1.89* (1.6–2.1),moderately toxic at IC50
+NPL,710573,(+)-Altholactone,M000921,erk,0.668 (0.54–0.83),weakly toxic at IC50
+NPL,710573,(+)-Altholactone,M000921,akt,0.969* (0.95–1.1),weakly toxic at IC50
+NPL,710573,(+)-Altholactone,A2058,erk,n.t.,
+NPL,710573,(+)-Altholactone,A2058,akt,n.t.,
+NPL,710573,(+)-Altholactone,A375,erk,n.t.,
+NPL,710573,(+)-Altholactone,A375,akt,n.t.,
+NPL,710793,,MM121224,erk,7.17 (3.6–14),moderately toxic at IC50
+NPL,710793,,MM121224,akt,3.79* (3.5–4.3),moderately toxic at IC50
+NPL,710793,,M000921,erk,3.31* (3–4.4),weakly toxic at IC50
+NPL,710793,,M000921,akt,3.62* (3.5–4),weakly toxic at IC50
+NPL,710793,,A2058,erk,n.t.,
+NPL,710793,,A2058,akt,n.t.,
+NPL,710793,,A375,erk,n.t.,
+NPL,710793,,A375,akt,n.t.,
+NPL,710794,6-Shogaol,MM121224,erk,>20,moderately toxic at IC50
+NPL,710794,6-Shogaol,MM121224,akt,9.38* (8.5–11),moderately toxic at IC50
+NPL,710794,6-Shogaol,M000921,erk,>20,moderately toxic at IC50
+NPL,710794,6-Shogaol,M000921,akt,9.16* (9–9.8),moderately toxic at IC50
+NPL,710794,6-Shogaol,A2058,erk,n.t.,
+NPL,710794,6-Shogaol,A2058,akt,n.t.,
+NPL,710794,6-Shogaol,A375,erk,n.t.,
+NPL,710794,6-Shogaol,A375,akt,n.t.,
+NPL,710890,,MM121224,erk,2.26* (2.2–3.6),moderately toxicat IC50
+NPL,710890,,MM121224,akt,6.14 (2.3–16),moderately toxicat IC50
+NPL,710890,,M000921,erk,2.28* (2.2–2.3),weakly toxic at IC50
+NPL,710890,,M000921,akt,2.29* (2.26–2.33),weakly toxic at IC50
+NPL,710890,,A2058,erk,n.t.,
+NPL,710890,,A2058,akt,n.t.,
+NPL,710890,,A375,erk,n.t.,
+NPL,710890,,A375,akt,n.t.,
+NPL,711170,8-Shogaol,MM121224,erk,10.4* (10–11),strongly toxic at IC50
+NPL,711170,8-Shogaol,MM121224,akt,10.4* (10.2–10.4),strongly toxic at IC50
+NPL,711170,8-Shogaol,M000921,erk,10* (8.7–10),weakly toxic at IC50
+NPL,711170,8-Shogaol,M000921,akt,9.29* (8.3–9.8),weakly toxic at IC50
+NPL,711170,8-Shogaol,A2058,erk,n.t.,
+NPL,711170,8-Shogaol,A2058,akt,n.t.,
+NPL,711170,8-Shogaol,A375,erk,n.t.,
+NPL,711170,8-Shogaol,A375,akt,n.t.,
+NPL,711864,,MM121224,erk,4.57 (3.4–6.1),not toxic
+NPL,711864,,MM121224,akt,5.13 (3.4–7.8),not toxic
+NPL,711864,,M000921,erk,3.69 (2.7–5),not toxic
+NPL,711864,,M000921,akt,4.56 (2.3–9.2),not toxic
+NPL,711864,,A2058,erk,n.t.,
+NPL,711864,,A2058,akt,n.t.,
+NPL,711864,,A375,erk,n.t.,
+NPL,711864,,A375,akt,n.t.,
+NPL,712720,"L-783,277",MM121224,erk,0.0593* (0.056–0.062),not toxic
+NPL,712720,"L-783,277",MM121224,akt,0.151* (0.12–0.39),not toxic
+NPL,712720,"L-783,277",M000921,erk,0.042* (0.033–0.047),not toxic
+NPL,712720,"L-783,277",M000921,akt,0.513* (0.44–0.62),not toxic
+NPL,712720,"L-783,277",A2058,erk,n.t.,
+NPL,712720,"L-783,277",A2058,akt,n.t.,
+NPL,712720,"L-783,277",A375,erk,n.t.,
+NPL,712720,"L-783,277",A375,akt,n.t.,
+NPL,712917,Thielavin,MM121224,erk,4.66 (3.1–7),strongly toxic at IC50
+NPL,712917,Thielavin,MM121224,akt,4.02 (2.8–5.8),strongly toxic at IC50
+NPL,712917,Thielavin,M000921,erk,6.18* (6.2–6.9),moderately toxic at IC50
+NPL,712917,Thielavin,M000921,akt,4.97* (4.4–5.8),moderately toxic at IC50
+NPL,712917,Thielavin,A2058,erk,n.t.,
+NPL,712917,Thielavin,A2058,akt,n.t.,
+NPL,712917,Thielavin,A375,erk,n.t.,
+NPL,712917,Thielavin,A375,akt,n.t.,
+NPL,712976,Phomopsolide,MM121224,erk,10.5 (7.8–14),not toxic
+NPL,712976,Phomopsolide,MM121224,akt,8.27* (8.1–8.9),not toxic
+NPL,712976,Phomopsolide,M000921,erk,7.77 (6.9–8.8),weakly toxic at IC50
+NPL,712976,Phomopsolide,M000921,akt,6.8* (6.8–7),weakly toxic at IC50
+NPL,712976,Phomopsolide,A2058,erk,n.t.,
+NPL,712976,Phomopsolide,A2058,akt,n.t.,
+NPL,712976,Phomopsolide,A375,erk,n.t.,
+NPL,712976,Phomopsolide,A375,akt,n.t.,
+SYL,100259,,MM121224,erk,5.17* (5.1–5.3),moderately toxic at IC50
+SYL,100259,,MM121224,akt,5.85 (5.1–6.7),moderately toxic at IC50
+SYL,100259,,M000921,erk,4.71 (4–5.5),moderately toxic at IC50
+SYL,100259,,M000921,akt,5.78* (5.6–5.8),moderately toxic at IC50
+SYL,100259,,A2058,erk,n.t.,
+SYL,100259,,A2058,akt,n.t.,
+SYL,100259,,A375,erk,n.t.,
+SYL,100259,,A375,akt,n.t.,
+SYL,102353,,MM121224,erk,8.98* (8.3–13),not toxic
+SYL,102353,,MM121224,akt,11.8* (11–13),not toxic
+SYL,102353,,M000921,erk,6.56 (5.5–7.9),weakly toxic at IC50
+SYL,102353,,M000921,akt,10 (8.4–12),weakly toxic at IC50
+SYL,102353,,A2058,erk,n.t.,
+SYL,102353,,A2058,akt,n.t.,
+SYL,102353,,A375,erk,n.t.,
+SYL,102353,,A375,akt,n.t.,
+SYL,103994,,MM121224,erk,3.48 (3.2–3.8),moderately toxic at IC50
+SYL,103994,,MM121224,akt,3.47 (3.1–3.8),moderately toxic at IC50
+SYL,103994,,M000921,erk,2.12* (2–2.2),strongly toxicat IC50
+SYL,103994,,M000921,akt,1.94* (1.9–2.2),strongly toxicat IC50
+SYL,103994,,A2058,erk,n.t.,
+SYL,103994,,A2058,akt,n.t.,
+SYL,103994,,A375,erk,n.t.,
+SYL,103994,,A375,akt,n.t.,
+SYL,107798,,MM121224,erk,2.78 (2.3–3.3),weakly toxic at IC50
+SYL,107798,,MM121224,akt,2.8 (2.4–3.3),weakly toxic at IC50
+SYL,107798,,M000921,erk,2.53* (2.4–3),moderately toxic at IC50
+SYL,107798,,M000921,akt,2.57* (2.4–2.9),moderately toxic at IC50
+SYL,107798,,A2058,erk,n.t.,
+SYL,107798,,A2058,akt,n.t.,
+SYL,107798,,A375,erk,n.t.,
+SYL,107798,,A375,akt,n.t.,
+SYL,303407,,MM121224,erk,15.4 (11–21),weakly toxicat IC50
+SYL,303407,,MM121224,akt,16.8 (11–25),weakly toxicat IC50
+SYL,303407,,M000921,erk,11.4* (11–12),weakly toxic at IC50
+SYL,303407,,M000921,akt,11* (10–11),weakly toxic at IC50
+SYL,303407,,A2058,erk,n.t.,
+SYL,303407,,A2058,akt,n.t.,
+SYL,303407,,A375,erk,n.t.,
+SYL,303407,,A375,akt,n.t.,
+SYL,303439,,MM121224,erk,4.24 (3.6–5),weakly toxic at IC50
+SYL,303439,,MM121224,akt,6.28 (5–7.9),weakly toxic at IC50
+SYL,303439,,M000921,erk,3.4* (3.3–3.4),weakly toxic at IC50
+SYL,303439,,M000921,akt,3.89* (3.6–4.1),weakly toxic at IC50
+SYL,303439,,A2058,erk,n.t.,
+SYL,303439,,A2058,akt,n.t.,
+SYL,303439,,A375,erk,n.t.,
+SYL,303439,,A375,akt,n.t.,
+SYL,303472,,MM121224,erk,5.43 (4.6–6.4),moderately toxic at IC50
+SYL,303472,,MM121224,akt,6.2 (5.3–7.2),moderately toxic at IC50
+SYL,303472,,M000921,erk,3.85* (3.7–4),moderately toxic at IC50
+SYL,303472,,M000921,akt,4.11* (3.8–4.5),moderately toxic at IC50
+SYL,303472,,A2058,erk,n.t.,
+SYL,303472,,A2058,akt,n.t.,
+SYL,303472,,A375,erk,n.t.,
+SYL,303472,,A375,akt,n.t.,
+SYL,303473,,MM121224,erk,6.87 (6–7.8),moderately toxic at IC50
+SYL,303473,,MM121224,akt,7.04 (6.4–7.8),moderately toxic at IC50
+SYL,303473,,M000921,erk,6.34* (6.2–6.7),weakly toxic at IC50
+SYL,303473,,M000921,akt,5.97* (5.9–6.2),weakly toxic at IC50
+SYL,303473,,A2058,erk,n.t.,
+SYL,303473,,A2058,akt,n.t.,
+SYL,303473,,A375,erk,n.t.,
+SYL,303473,,A375,akt,n.t.,
+SYL,303477,,MM121224,erk,5.51 (4.9–6.2),not toxic
+SYL,303477,,MM121224,akt,5.33 (4.9–5.8),not toxic
+SYL,303477,,M000921,erk,6.07* (4.8–6.1),not toxic
+SYL,303477,,M000921,akt,4.23* (3.9–4.5),not toxic
+SYL,303477,,A2058,erk,n.t.,
+SYL,303477,,A2058,akt,n.t.,
+SYL,303477,,A375,erk,n.t.,
+SYL,303477,,A375,akt,n.t.,
+SYL,303485,,MM121224,erk,3.02 (2.5–3.7),weakly toxic at IC50
+SYL,303485,,MM121224,akt,5.16 (4.1–6.5),weakly toxic at IC50
+SYL,303485,,M000921,erk,3.04* (2.6–3.5),weakly toxic at IC50
+SYL,303485,,M000921,akt,3.89* (3.2–4),weakly toxic at IC50
+SYL,303485,,A2058,erk,n.t.,
+SYL,303485,,A2058,akt,n.t.,
+SYL,303485,,A375,erk,n.t.,
+SYL,303485,,A375,akt,n.t.,
+SYL,304121,,MM121224,erk,4.58 (3.6–5.9),not toxic
+SYL,304121,,MM121224,akt,8.09 (5–13),not toxic
+SYL,304121,,M000921,erk,3.5* (2.9–3.7),not toxic
+SYL,304121,,M000921,akt,4.49* (4–5.2),not toxic
+SYL,304121,,A2058,erk,n.t.,
+SYL,304121,,A2058,akt,n.t.,
+SYL,304121,,A375,erk,n.t.,
+SYL,304121,,A375,akt,n.t.,
+SYL,304143,,MM121224,erk,2.73 (2.3–3.2),not toxic
+SYL,304143,,MM121224,akt,4.42 (3.9–5),not toxic
+SYL,304143,,M000921,erk,2.97* (3–3.1),not toxic
+SYL,304143,,M000921,akt,4.44* (4.3–5.1),not toxic
+SYL,304143,,A2058,erk,n.t.,
+SYL,304143,,A2058,akt,n.t.,
+SYL,304143,,A375,erk,n.t.,
+SYL,304143,,A375,akt,n.t.,
+SYL,400257,,MM121224,erk,6.7* (6.1–6.8),weakly toxic only at highest conc.
+SYL,400257,,MM121224,akt,10 (8.8–11),weakly toxic only at highest conc.
+SYL,400257,,M000921,erk,4.07 (3.6–4.6),weakly toxic at IC50
+SYL,400257,,M000921,akt,4.4* (4.3–4.8),weakly toxic at IC50
+SYL,400257,,A2058,erk,0.0584* (0.2–1.5),moderately toxic at IC50
+SYL,400257,,A2058,akt,0.0657* (0.074–1.5),moderately toxic at IC50
+SYL,400257,,A375,erk,8.96 (2.2–36),weakly toxic at IC50
+SYL,400257,,A375,akt,5.35* (5–10),weakly toxic at IC50
+SYL,400549,,MM121224,erk,2.08 (1.5–2.8),moderately toxic at IC50
+SYL,400549,,MM121224,akt,3.32 (2.4–4.7),moderately toxic at IC50
+SYL,400549,,M000921,erk,1.67* (1.6–1.8),weakly toxic at IC50
+SYL,400549,,M000921,akt,2.66* (2.3–2.9),weakly toxic at IC50
+SYL,400549,,A2058,erk,0.094* (0.097–1.1),weakly toxicat IC50
+SYL,400549,,A2058,akt,0.0899* (0.09–1.1),weakly toxicat IC50
+SYL,400549,,A375,erk,5.43 (1.8–17),not toxic
+SYL,400549,,A375,akt,4.54* (2.1–4.5),not toxic
+SYL,401973,,MM121224,erk,9.67 (6.9–13),weakly toxic at IC50
+SYL,401973,,MM121224,akt,8.06* (7.7–10),weakly toxic at IC50
+SYL,401973,,M000921,erk,5.76 (4.4–7.5),not toxic
+SYL,401973,,M000921,akt,5.79* (5.6–7),not toxic
+SYL,401973,,A2058,erk,0.323* (0.38–1.8),weakly toxic at IC50
+SYL,401973,,A2058,akt,0.366* (0.4–1.7),weakly toxic at IC50
+SYL,401973,,A375,erk,>40,not toxic
+SYL,401973,,A375,akt,>40,not toxic
+SYL,402695,,MM121224,erk,1.26* (1.2–1.3),not toxic
+SYL,402695,,MM121224,akt,1.74* (1.7–1.8),not toxic
+SYL,402695,,M000921,erk,0.986 (0.9–1.1),weakly toxic at IC50
+SYL,402695,,M000921,akt,1.39* (1.3–1.5),weakly toxic at IC50
+SYL,402695,,A2058,erk,0.384* (0.094–0.87),weakly toxic at IC50
+SYL,402695,,A2058,akt,0.524* (0.11–1.1),weakly toxic at IC50
+SYL,402695,,A375,erk,4.62 (1.2–18),weakly toxic at IC50
+SYL,402695,,A375,akt,3.36* (2.6–4.8),weakly toxic at IC50
+SYL,402717,,MM121224,erk,13.3* (13–14),weakly toxic at IC50
+SYL,402717,,MM121224,akt,12.9* (12–13),weakly toxic at IC50
+SYL,402717,,M000921,erk,20.6 (14–30),weakly toxic at IC50
+SYL,402717,,M000921,akt,12.7* (12.6–12.7),weakly toxic at IC50
+SYL,402717,,A2058,erk,<5**,strongly toxic at IC50
+SYL,402717,,A2058,akt,<5**,strongly toxic at IC50
+SYL,402717,,A375,erk,4.84* (4.8–10),weakly toxic at IC50
+SYL,402717,,A375,akt,10.2* (7.2–12),weakly toxic at IC50
+SYL,403077,,MM121224,erk,3.3* (3.3–3.4),not toxic
+SYL,403077,,MM121224,akt,4.53* (4.2–4.8),not toxic
+SYL,403077,,M000921,erk,3.16* (2.9–3.5),not toxic
+SYL,403077,,M000921,akt,3.62* (3.5–4.1),not toxic
+SYL,403077,,A2058,erk,0.419* (0.95–1.5),weakly toxic at IC50
+SYL,403077,,A2058,akt,0.621* (0.073–2.1),weakly toxic at IC50
+SYL,403077,,A375,erk,>40**,weakly toxic at IC50
+SYL,403077,,A375,akt,>40**,weakly toxic at IC50
+SYL,403080,,MM121224,erk,2.67* (2.3–3.3),weakly toxic only at highest conc.
+SYL,403080,,MM121224,akt,3.21* (3.1–3.7),weakly toxic only at highest conc.
+SYL,403080,,M000921,erk,2.72* (2.7–3),weakly toxic at IC50
+SYL,403080,,M000921,akt,3.3* (3.1–3.5),weakly toxic at IC50
+SYL,403080,,A2058,erk,0.138* (0.11–1.8),weakly toxic at IC50
+SYL,403080,,A2058,akt,0.426* (0.43–2.5),weakly toxic at IC50
+SYL,403080,,A375,erk,10.2* (4.4–13),weakly toxic at IC50
+SYL,403080,,A375,akt,7.29* (3.8–12),weakly toxic at IC50
+SYL,403117,,MM121224,erk,1.2* (1.1–1.4),weakly toxic at IC50
+SYL,403117,,MM121224,akt,2.28 (1.7–3),weakly toxic at IC50
+SYL,403117,,M000921,erk,0.465 (0.38–0.57),moderately toxic at IC50
+SYL,403117,,M000921,akt,0.609* (0.53–0.62),moderately toxic at IC50
+SYL,403117,,A2058,erk,0.129* (0.043–0.36),moderately toxic at IC50
+SYL,403117,,A2058,akt,0.194* (0.082–0.5),moderately toxic at IC50
+SYL,403117,,A375,erk,5.16* (1.2–8.4),weakly toxic at IC50
+SYL,403117,,A375,akt,5.62* (2.1–8.2),weakly toxic at IC50
+SYL,403588,,MM121224,erk,3.85* (3.7–4.1),weakly toxic at IC50
+SYL,403588,,MM121224,akt,6.25 (5.6–7),weakly toxic at IC50
+SYL,403588,,M000921,erk,4.01* (3.8–4.2),not toxic
+SYL,403588,,M000921,akt,5.43* (5–5.5),not toxic
+SYL,403588,,A2058,erk,1.57* (0.26–5.3),weakly toxic only at highest conc.
+SYL,403588,,A2058,akt,2.63* (0.76–6),weakly toxic only at highest conc.
+SYL,403588,,A375,erk,16.2 (7.3–36),not toxic
+SYL,403588,,A375,akt,12.1* (12–14),not toxic
+DRL,404398,TBBz,MM121224,erk,10.4* (8.9–11),moderately toxic at IC50
+DRL,404398,TBBz,MM121224,akt,9.33* (8.8–9.4),moderately toxic at IC50
+DRL,404398,TBBz,M000921,erk,12.6 (10–16),strongly toxic at IC50
+DRL,404398,TBBz,M000921,akt,8.37* (8.1–8.9),strongly toxic at IC50
+DRL,404398,TBBz,A2058,erk,<20**,weakly toxic only at highest conc.
+DRL,404398,TBBz,A2058,akt,<20**,weakly toxic only at highest conc.
+DRL,404398,TBBz,A375,erk,no effect,weakly toxic only at highest conc.
+DRL,404398,TBBz,A375,akt,>40,weakly toxic only at highest conc.
+DRL,404502,CGP-74514A HCl,MM121224,erk,3.73 (2.9–4.8),strongly toxic at IC50
+DRL,404502,CGP-74514A HCl,MM121224,akt,4.43 (3.6–5.5),strongly toxic at IC50
+DRL,404502,CGP-74514A HCl,M000921,erk,4.37 (3.5–5.4),strongly toxic at IC50
+DRL,404502,CGP-74514A HCl,M000921,akt,4.55 (3.8–5.4),strongly toxic at IC50
+DRL,404502,CGP-74514A HCl,A2058,erk,<1.25**,strongly toxicat IC50
+DRL,404502,CGP-74514A HCl,A2058,akt,<1.25**,strongly toxicat IC50
+DRL,404502,CGP-74514A HCl,A375,erk,8.57* (2.8–16),strongly toxic at IC50
+DRL,404502,CGP-74514A HCl,A375,akt,14.1* (1.5–15),strongly toxic at IC50
+DRL,404617,Chloro-IB-MECA,MM121224,erk,7.63* (3.4–8.6),strongly toxic at IC50
+DRL,404617,Chloro-IB-MECA,MM121224,akt,8.13* (3.4–9.1),strongly toxic at IC50
+DRL,404617,Chloro-IB-MECA,M000921,erk,10.5 (8.1–14),moderately toxic at IC50
+DRL,404617,Chloro-IB-MECA,M000921,akt,10.3 (8.5–12),moderately toxic at IC50
+DRL,404617,Chloro-IB-MECA,A2058,erk,<1.25**,moderately toxic at IC50
+DRL,404617,Chloro-IB-MECA,A2058,akt,<2.5**,moderately toxic at IC50
+DRL,404617,Chloro-IB-MECA,A375,erk,10.7 (7–16),weakly toxic at IC50
+DRL,404617,Chloro-IB-MECA,A375,akt,6.1* (3.4–6.3),weakly toxic at IC50
+DRL,406066,Aripiprazole,MM121224,erk,10.2* (9.4–11),strongly toxic at IC50
+DRL,406066,Aripiprazole,MM121224,akt,9.9* (8.9–10),strongly toxic at IC50
+DRL,406066,Aripiprazole,M000921,erk,8.55 (6.3–12),strongly toxic at IC50
+DRL,406066,Aripiprazole,M000921,akt,6.99* (6.9–7.1),strongly toxic at IC50
+DRL,406066,Aripiprazole,A2058,erk,<1.25**,moderately toxic at IC50
+DRL,406066,Aripiprazole,A2058,akt,<1.25**,moderately toxic at IC50
+DRL,406066,Aripiprazole,A375,erk,no effect,weakly toxic only at highest conc.
+DRL,406066,Aripiprazole,A375,akt,no effect,weakly toxic only at highest conc.
+DRL,406435,Bisacodyl,MM121224,erk,no effect,not toxic
+DRL,406435,Bisacodyl,MM121224,akt,>40,not toxic
+DRL,406435,Bisacodyl,M000921,erk,no effect,weakly toxic only at highest conc.
+DRL,406435,Bisacodyl,M000921,akt,no effect,weakly toxic only at highest conc.
+DRL,406435,Bisacodyl,A2058,erk,<1.25**,moderately toxic at IC50
+DRL,406435,Bisacodyl,A2058,akt,<10**,moderately toxic at IC50
+DRL,406435,Bisacodyl,A375,erk,no effect,weakly toxic only at highest conc.
+DRL,406435,Bisacodyl,A375,akt,no effect,weakly toxic only at highest conc.
+DRL,406745,KU-55933,MM121224,erk,14.8 (7.5–29),strongly toxicat IC50
+DRL,406745,KU-55933,MM121224,akt,5.39 (3.8–7.6),strongly toxicat IC50
+DRL,406745,KU-55933,M000921,erk,8.43* (3.3–8.3),moderately toxic at IC50
+DRL,406745,KU-55933,M000921,akt,3.11* (1.8–3.3),moderately toxic at IC50
+DRL,406745,KU-55933,A2058,erk,0.109* (0.08–1.9),weakly toxicat IC50
+DRL,406745,KU-55933,A2058,akt,0.345* (0.13–3),weakly toxicat IC50
+DRL,406745,KU-55933,A375,erk,>40**,weakly toxic only at highest conc.
+DRL,406745,KU-55933,A375,akt,>40**,weakly toxic only at highest conc.
+DRL,406759,Foretinib,MM121224,erk,0.635* (0.53–0.74),strongly toxic at IC50
+DRL,406759,Foretinib,MM121224,akt,<1.25**,strongly toxic at IC50
+DRL,406759,Foretinib,M000921,erk,1.64 (1.2–2.2),strongly toxic at IC50
+DRL,406759,Foretinib,M000921,akt,1.13 (0.89–1.4),strongly toxic at IC50
+DRL,406759,Foretinib,A2058,erk,0.0567* (0.058–0.067),strongly toxic at IC50
+DRL,406759,Foretinib,A2058,akt,0.0709* (0.071–0.17),strongly toxic at IC50
+DRL,406759,Foretinib,A375,erk,3.58* (1.2–8.7),moderately toxic at IC50
+DRL,406759,Foretinib,A375,akt,3.39* (0.96–7.5),moderately toxic at IC50
+DRL,406781,SNS-314 mesylate,MM121224,erk,6.6* (6.4–7.4),moderately toxic at IC50
+DRL,406781,SNS-314 mesylate,MM121224,akt,5.51* (5.3–5.9),moderately toxic at IC50
+DRL,406781,SNS-314 mesylate,M000921,erk,4.93 (4.6–5.3),strongly toxic at IC50
+DRL,406781,SNS-314 mesylate,M000921,akt,4.55 (4.2–4.9),strongly toxic at IC50
+DRL,406781,SNS-314 mesylate,A2058,erk,0.866* (0.042–4.6),moderately toxic at IC50
+DRL,406781,SNS-314 mesylate,A2058,akt,1.96* (0.05–4.8),moderately toxic at IC50
+DRL,406781,SNS-314 mesylate,A375,erk,no effect,not toxic
+DRL,406781,SNS-314 mesylate,A375,akt,no effect,not toxic
+DRL,406863,Hesperadin,MM121224,erk,2.32 (2.1–2.6),weakly toxic only at highest conc.
+DRL,406863,Hesperadin,MM121224,akt,4.52 (3.2–6.3),weakly toxic only at highest conc.
+DRL,406863,Hesperadin,M000921,erk,0.853* (0.79–0.88),weakly toxic at IC50
+DRL,406863,Hesperadin,M000921,akt,0.733* (0.66–0.73),weakly toxic at IC50
+DRL,406863,Hesperadin,A2058,erk,0.044* (0.044–0.0443),strongly toxic at IC50
+DRL,406863,Hesperadin,A2058,akt,0.076 (0.045–0.129),strongly toxic at IC50
+DRL,406863,Hesperadin,A375,erk,0.241* (0.12–0.29),moderately toxic at IC50
+DRL,406863,Hesperadin,A375,akt,0.12 (0.079–0.18),moderately toxic at IC50
+DRL,406913,BMS-794833,MM121224,erk,2.85* (2.3–4.2),weakly toxic at IC50
+DRL,406913,BMS-794833,MM121224,akt,1.55* (1.3–2.8),weakly toxic at IC50
+DRL,406913,BMS-794833,M000921,erk,3.71 (3.5–3.9),strongly toxic at IC50
+DRL,406913,BMS-794833,M000921,akt,3.99* (3.8–4.3),strongly toxic at IC50
+DRL,406913,BMS-794833,A2058,erk,0.467* (0.052–1.6),moderately toxic at IC50
+DRL,406913,BMS-794833,A2058,akt,1.41* (0.055–2.9),moderately toxic at IC50
+DRL,406913,BMS-794833,A375,erk,10.9* (5.2–23),weakly toxic at IC50
+DRL,406913,BMS-794833,A375,akt,>40,weakly toxic at IC50
+DRL,406914,NVP-BHG712,MM121224,erk,1.13 (0.79–1.6),weakly toxic at IC50
+DRL,406914,NVP-BHG712,MM121224,akt,4.08 (1.9–8.8),weakly toxic at IC50
+DRL,406914,NVP-BHG712,M000921,erk,0.373* (0.33–0.37),weakly toxic at IC50
+DRL,406914,NVP-BHG712,M000921,akt,2.05* (1.7–2.3),weakly toxic at IC50
+DRL,406914,NVP-BHG712,A2058,erk,0.542* (0.053–2),moderately toxic at IC50
+DRL,406914,NVP-BHG712,A2058,akt,0.72* (0.062–1.9),moderately toxic at IC50
+DRL,406914,NVP-BHG712,A375,erk,12.5* (1–13),weakly toxic at IC50
+DRL,406914,NVP-BHG712,A375,akt,>40,weakly toxic at IC50
+DRL,407005,PP121,MM121224,erk,2.15 (1.3–3.6),moderately toxic at IC50
+DRL,407005,PP121,MM121224,akt,1.05 (0.73–1.5),moderately toxic at IC50
+DRL,407005,PP121,M000921,erk,1.6 (0.99–2.6),strongly toxic at IC50
+DRL,407005,PP121,M000921,akt,0.297* (0.27–0.43),strongly toxic at IC50
+DRL,407005,PP121,A2058,erk,0.11 (0.043–0.28),moderately toxic at IC50
+DRL,407005,PP121,A2058,akt,0.721 (0.2–2.6),moderately toxic at IC50
+DRL,407005,PP121,A375,erk,1.82* (1.5–6),strongly toxic at IC50
+DRL,407005,PP121,A375,akt,1.95* (1.4–2.5),strongly toxic at IC50
+DRL,407038,CHIR-124,MM121224,erk,3.57* (3.3–4.5),weakly toxic at IC50
+DRL,407038,CHIR-124,MM121224,akt,3.86* (3.7–4.7),weakly toxic at IC50
+DRL,407038,CHIR-124,M000921,erk,3.48* (3.5–4.7),weakly toxic at IC50
+DRL,407038,CHIR-124,M000921,akt,7.34* (6–6.6),weakly toxic at IC50
+DRL,407038,CHIR-124,A2058,erk,0.829* (0.068–1.8),not toxic
+DRL,407038,CHIR-124,A2058,akt,>10,not toxic
+DRL,407038,CHIR-124,A375,erk,13* (11–14),strongly toxic at IC50
+DRL,407038,CHIR-124,A375,akt,15.4* (12–16),strongly toxic at IC50
+DRL,407078,Fimepinostat,MM121224,erk,>40**,moderately toxic at IC50
+DRL,407078,Fimepinostat,MM121224,akt,0.188 (0.17–0.21),moderately toxic at IC50
+DRL,407078,Fimepinostat,M000921,erk,>40**,moderately toxic at IC50
+DRL,407078,Fimepinostat,M000921,akt,0.108* (0.1–0.11),moderately toxic at IC50
+DRL,407078,Fimepinostat,A2058,erk,0.0938 (0.045–0.2),strongly toxic at IC50
+DRL,407078,Fimepinostat,A2058,akt,0.388 (0.19–0.8),strongly toxic at IC50
+DRL,407078,Fimepinostat,A375,erk,0.13 (0.036–0.441),moderately toxic at IC50
+DRL,407078,Fimepinostat,A375,akt,0.43 (0.26–0.71),moderately toxic at IC50
+DRL,407129,StemRegenin 1,MM121224,erk,4.45 (3.7–5.4),strongly toxicat IC50
+DRL,407129,StemRegenin 1,MM121224,akt,3.92 (3.4–4.4),strongly toxicat IC50
+DRL,407129,StemRegenin 1,M000921,erk,2.48 (2–3),moderately toxic at IC50
+DRL,407129,StemRegenin 1,M000921,akt,1.91 (1.7–2.2),moderately toxic at IC50
+DRL,407129,StemRegenin 1,A2058,erk,0.586* (0.12–6.6),weakly toxic at IC50
+DRL,407129,StemRegenin 1,A2058,akt,7.22* (0.59–7.2),weakly toxic at IC50
+DRL,407129,StemRegenin 1,A375,erk,no effect,not toxic
+DRL,407129,StemRegenin 1,A375,akt,no effect,not toxic
+DRL,407143,IKK-16,MM121224,erk,2.99 (2.1–4.3),moderately toxic at IC50
+DRL,407143,IKK-16,MM121224,akt,3.02 (2.3–4),moderately toxic at IC50
+DRL,407143,IKK-16,M000921,erk,4.61* (4.4–4.8),weakly toxic at IC50
+DRL,407143,IKK-16,M000921,akt,3.15* (3.1–3.2),weakly toxic at IC50
+DRL,407143,IKK-16,A2058,erk,2.31* (0.098–2.9),moderately toxic at IC50
+DRL,407143,IKK-16,A2058,akt,3.16* (0.098–3.8),moderately toxic at IC50
+DRL,407143,IKK-16,A375,erk,20* (5.7–23),moderately toxic at IC50
+DRL,407143,IKK-16,A375,akt,22.5* (7.9–24),moderately toxic at IC50
+DRL,407158,PF-477736,MM121224,erk,6.63* (6–7),strongly toxic at IC50
+DRL,407158,PF-477736,MM121224,akt,7.2* (6.3–7.5),strongly toxic at IC50
+DRL,407158,PF-477736,M000921,erk,7.91* (7.3–8.6),moderately toxic at IC50
+DRL,407158,PF-477736,M000921,akt,9.01* (7.8–8.8),moderately toxic at IC50
+DRL,407158,PF-477736,A2058,erk,0.852* (0.29–1.6),moderately toxic at IC50
+DRL,407158,PF-477736,A2058,akt,1.34* (0.48–2.5),moderately toxic at IC50
+DRL,407158,PF-477736,A375,erk,5.78* (2.3–6.2),moderately toxic at IC50
+DRL,407158,PF-477736,A375,akt,>40,moderately toxic at IC50
+DRL,407308,SKLB1002,MM121224,erk,7.88* (7.4–10),moderately toxic at IC50
+DRL,407308,SKLB1002,MM121224,akt,6.87* (6.6–7.3),moderately toxic at IC50
+DRL,407308,SKLB1002,M000921,erk,7.93* (6.9–10),moderately toxic at IC50
+DRL,407308,SKLB1002,M000921,akt,5.64 (5–6.4),moderately toxic at IC50
+DRL,407308,SKLB1002,A2058,erk,2.9* (0.53–10),moderately toxic at IC50
+DRL,407308,SKLB1002,A2058,akt,5.07* (2.9–11),moderately toxic at IC50
+DRL,407308,SKLB1002,A375,erk,11.6* (9.5–12),weakly toxic at IC50
+DRL,407308,SKLB1002,A375,akt,11.8* (10–12),weakly toxic at IC50

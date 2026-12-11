@@ -1,0 +1,82 @@
+cff-version: 1.2.0
+message: >-
+  If you use this code, please cite the paper (preferred citation below) and the
+  archived code and data on Zenodo.
+type: software
+title: "BerlinScreen: IC50 analysis and hit clustering"
+abstract: >-
+  Analysis code for the high-content screen of natural, synthetic and drug-repurposing
+  compounds for acute suppression of ERK and AKT reporter activity in melanoma cells:
+  dose-response fits of the IC50 screen (Table 1, Supplementary Table S8, Supplementary
+  Data S1, Supplementary Figure S4) and clustering of the counter-screen hits
+  (Supplementary Figure S3).
+authors:
+  - family-names: Dobrzyński
+    given-names: Maciej
+    affiliation: Institute of Cell Biology, University of Bern
+    orcid: https://orcid.org/0000-0002-0208-7758
+  - family-names: John
+    given-names: Anika
+    affiliation: Institute of Cell Biology, University of Bern
+    orcid: https://orcid.org/0009-0000-0902-2183
+license: MIT
+keywords:
+  - melanoma
+  - high-content screening
+  - ERK
+  - AKT
+  - kinase translocation reporter
+  - dose-response
+  - IC50
+# Fill in once known: the code's concept DOI (after the first GitHub release),
+# and the data record below.
+# doi: 10.5281/zenodo.XXXXXXX
+repository-code: https://github.com/dmattek/BerlinScreen-paper2026-code
+references:
+  - type: dataset
+    title: "BerlinScreen: single-cell data of the IC50 screen"
+    authors:
+      - family-names: Dobrzyński
+        given-names: Maciej
+        orcid: https://orcid.org/0000-0002-0208-7758
+    # doi: 10.5281/zenodo.XXXXXXX
+preferred-citation:
+  type: article
+  title: >-
+    Miniaturized high-content screening of 25,696 natural, synthetic and drug
+    repurposing compounds reveals hits that acutely suppress ERK/AKT reporter
+    activity in melanoma
+  status: submitted
+  authors:
+    - family-names: Karpouchtsi
+      given-names: Maria
+    - family-names: Dürr
+      given-names: Lara
+    - family-names: van Diest
+      given-names: Rianne Elaine
+    - family-names: Dobrzyński
+      given-names: Maciej
+      orcid: https://orcid.org/0000-0002-0208-7758
+    - family-names: Radetzki
+      given-names: Silke
+    - family-names: John
+      given-names: Anika
+      orcid: https://orcid.org/0009-0000-0902-2183
+    - family-names: Specker
+      given-names: Edgar
+    - family-names: Smieško
+      given-names: Martin
+    - family-names: Lill
+      given-names: Markus
+    - family-names: Radloff
+      given-names: Mark
+    - family-names: Siems
+      given-names: Karsten
+    - family-names: Hamburger
+      given-names: Matthias
+    - family-names: Pertz
+      given-names: Olivier
+    - family-names: Teufel
+      given-names: Robin
+    - family-names: Garo
+      given-names: Eliane

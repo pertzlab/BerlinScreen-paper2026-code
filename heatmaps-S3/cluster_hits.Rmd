@@ -1,0 +1,1028 @@
+---
+title: "Clustering of the counter-screen hits (Supplementary Figure S3)"
+author: "Maciej Dobrzynski"
+date: "`r format(Sys.time(), '%Y-%m-%d')`"
+output:
+  rmdformats::html_clean:
+    highlight: kate
+    code_folding: hide
+    toc: true
+    toc_float: true
+    number_sections: true
+---
+
+
+```{r setup, echo=FALSE, cache=FALSE}
+library(knitr)
+library(rmdformats)
+
+## Global options
+options(max.print="10000")
+opts_chunk$set(echo=FALSE,
+               cache=FALSE,
+               prompt=FALSE,
+               tidy=TRUE,
+               comment=NA,
+               message=FALSE,
+               warning=FALSE)
+opts_knit$set(width=75)
+```
+
+
+```{r}
+library(data.table)
+
+library(proxy)        # proxy::dist, incl. non-base metrics
+library(ComplexHeatmap)
+library(circlize)     # colorRamp2, maps values to colours
+library(RColorBrewer) # brewer.pal, used by myGetHeatmapColors
+
+library(ggplot2)
+library(ggthemes)
+
+# Static heatmap. Draws on the current device, as pheatmap did, and returns the
+# drawn object; hand that to mySaveHeatmap to put it in a file. Note it wants
+# the hclust object itself, not as.dendrogram(x).
+#
+# Arguments:
+# in.dm        - data matrix, samples in rows
+# in.hc        - hclust object behind the row dendrogram
+# in.nclust    - number of branches to cut into
+# in.opts      - list from myHeatmapOpts
+# in.colLabels - column labels; NULL keeps the matrix's own colnames
+# in.rowClass  - factor drawn as a colour bar right of the heatmap, one entry
+#                per row of in.dm and in the same order. NULL draws no bar.
+# in.rowCounts - data frame of small integer counts, one bar per column, drawn
+#                right of in.rowClass. Its rows line up with in.dm the same way.
+#                The columns share one colour scale and so one legend.
+# in.countLabel- legend title for those shared counts
+# in.countLevels - counts the grey scale spans. NULL takes them from
+#                in.rowCounts, which ties the scale to whatever subset was
+#                passed; give them explicitly to keep it fixed across plots,
+#                the way in.breaks does for the heatmap itself.
+# in.rowBar    - numeric drawn as a horizontal barplot right of the count bars,
+#                one value per row of in.dm. Bars run either way from zero.
+# in.barName   - label under that barplot
+# in.barCol    - two colours, for negative and positive bars
+# in.barLim    - axis limits for the bars. As with in.countLevels, NULL ties
+#                them to whatever subset was passed.
+# in.title     - plot title
+# in.breaks    - value breaks the colours are spread over, one more than there
+#                are colours. NA, the default and what the app passes, spreads
+#                them evenly over the data range. Supply them to pin a
+#                particular value to a particular colour, e.g. the middle of a
+#                diverging palette on 0 or 1. Unlike under pheatmap, values
+#                outside the breaks are clamped to the end colours rather than
+#                drawn in the NA colour.
+
+myPlotHeatmap = function(in.dm,
+                         in.hc,
+                         in.nclust,
+                         in.opts,
+                         in.colLabels = NULL,
+                         in.rowClass = NULL,
+                         in.rowCounts = NULL,
+                         in.countLabel = "count",
+                         in.countLevels = NULL,
+                         in.rowBar = NULL,
+                         in.barName = "bar",
+                         in.barCol = c("#4575B4", "#D73027"),
+                         in.barLim = NULL,
+                         in.title = NA,
+                         in.breaks = NA) {
+  
+  # colorRamp2 maps colours to the values they sit on, not to the intervals
+  # between them, so put them on the midpoints of the pheatmap-style breaks.
+  if (length(in.breaks) == 1 && is.na(in.breaks))
+    locAt = seq(min(in.dm, na.rm = TRUE),
+                max(in.dm, na.rm = TRUE),
+                length.out = length(in.opts$colHeat))
+  else
+    locAt = (head(in.breaks, -1) + tail(in.breaks, -1)) / 2
+  
+  # Everything right of the heatmap goes in one annotation: the class bar, then
+  # one bar per count column. Assembled piecewise, as either part may be absent,
+  # and handed to rowAnnotation by do.call because each bar is its own argument.
+  locAnnDat = list()
+  locAnnCol = list()
+  locAnnLeg = list()
+  locShowLeg = logical(0)
+
+  if (!is.null(in.rowClass)) {
+    locAnnDat$class = in.rowClass
+    locAnnCol$class = myGetClassColors(levels(in.rowClass))
+    locAnnLeg$class = list(title = "Activity class")
+    locShowLeg = c(locShowLeg, TRUE)
+  }
+
+  if (!is.null(in.rowCounts)) {
+    locLev = in.countLevels
+
+    if (is.null(locLev)) {
+      locRng = range(as.matrix(in.rowCounts), na.rm = TRUE)
+      locLev = seq(locRng[1], locRng[2])
+    }
+
+    for (locNm in colnames(in.rowCounts)) {
+      locAnnDat[[locNm]] = factor(in.rowCounts[[locNm]], levels = locLev)
+      locAnnCol[[locNm]] = myGetCountColors(locLev)
+    }
+
+    # The count bars share a scale, so only the first one carries the legend.
+    locAnnLeg[[colnames(in.rowCounts)[1]]] = list(title = in.countLabel)
+    locShowLeg = c(locShowLeg, TRUE, rep(FALSE, ncol(in.rowCounts) - 1))
+  }
+
+  if (!is.null(in.rowBar)) {
+    locBarLim = in.barLim
+
+    if (is.null(locBarLim))
+      locBarLim = range(in.rowBar, na.rm = TRUE)
+
+    # A complex annotation rather than a colour bar, so it carries no legend and
+    # takes its colours through gp: one fill per bar, by sign.
+    locAnnDat[[in.barName]] = ComplexHeatmap::anno_barplot(
+      in.rowBar,
+      # built here rather than inside the rowAnnotation call, so it cannot infer
+      # which way round it is
+      which = "row",
+      baseline = 0,
+      ylim = locBarLim,
+      border = FALSE,
+      gp = grid::gpar(fill = ifelse(in.rowBar < 0, in.barCol[1], in.barCol[2]),
+                      col = NA),
+      width = grid::unit(2, "cm"),
+      axis_param = list(gp = grid::gpar(fontsize = in.opts$fontCol))
+    )
+    locShowLeg = c(locShowLeg, FALSE)
+  }
+
+  locRight = if (length(locAnnDat) == 0) NULL else do.call(
+    ComplexHeatmap::rowAnnotation,
+    c(locAnnDat,
+      list(col = locAnnCol,
+           show_legend = locShowLeg,
+           annotation_legend_param = locAnnLeg,
+           # named, since three unlabelled bars cannot be told apart
+           annotation_name_gp = grid::gpar(fontsize = in.opts$fontCol),
+           annotation_name_rot = 45)))
+
+  # cutree needs the dendrogram, so the cut only happens when we cluster at all.
+  locClust = in.opts$showDend
+  
+  # Matched to the matrix by position, not by row name, so pass the rownames
+  # only to keep myGetRowAnnotation's contract.
+  locAnn = myGetRowAnnotation(in.hc, in.nclust, rownames(in.dm))
+  
+  locHt = ComplexHeatmap::Heatmap(
+    in.dm,
+    name = "value",
+    col = circlize::colorRamp2(locAt, in.opts$colHeat),
+    na_col = in.opts$colNA,
+    rect_gp = grid::gpar(col = in.opts$colGrid),
+    cluster_rows = if (locClust) in.hc else FALSE,
+    # pheatmap takes the dendrogram as it comes; ComplexHeatmap would otherwise
+    # reorder its branches by row mean and change the row order.
+    row_dend_reorder = FALSE,
+    row_split = if (locClust) in.nclust else NULL,
+    row_title = NULL,
+    show_row_names = FALSE,
+    row_names_gp = grid::gpar(fontsize = in.opts$fontRow),
+    left_annotation = ComplexHeatmap::rowAnnotation(
+      cluster = factor(locAnn$cluster, levels = seq_len(in.nclust)),
+      col = list(cluster = myGetDendColors(in.opts$palDend, in.nclust)),
+      show_annotation_name = FALSE,
+      show_legend = FALSE
+    ),
+    right_annotation = locRight,
+    cluster_columns = FALSE,
+    # the gap pheatmap drew with gaps_col = 3
+    column_split = if (ncol(in.dm) > 3)
+      rep(c(1L, 2L), c(3L, ncol(in.dm) - 3L)) else NULL,
+    column_title = if (is.na(in.title)) character(0) else in.title,
+    column_labels = if (is.null(in.colLabels)) colnames(in.dm) else in.colLabels,
+    column_names_gp = grid::gpar(fontsize = in.opts$fontCol),
+    column_names_rot = 45,
+    # pheatmap's colour key carries no title. Horizontal to lie flat under the
+    # heatmap rather than stand on end.
+    heatmap_legend_param = list(title = "", direction = "horizontal")
+  )
+  
+  # The legend side belongs to draw(), not to the heatmap, so it is fixed here
+  # rather than at every draw site: draw() stores the layout in the object it
+  # returns, and drawing that object again keeps the side while refitting to
+  # whatever device is open at the time.
+  ComplexHeatmap::draw(locHt,
+                       heatmap_legend_side = "bottom",
+                       merge_legend = TRUE)
+}
+
+# Write a heatmap to a pdf. ggsave cannot do it: ComplexHeatmap objects are put
+# on a device by draw(), not by grid.draw(), and their layout is computed
+# against the device rather than scaled to it afterwards. Redrawing keeps the
+# legend placement myPlotHeatmap set.
+#
+# Arguments:
+# in.p      - object from myPlotHeatmap
+# in.file   - path to write
+# in.width  - device width in inches
+# in.height - device height in inches
+
+mySaveHeatmap = function(in.p, in.file, in.width, in.height) {
+  pdf(in.file, width = in.width, height = in.height)
+  ComplexHeatmap::draw(in.p)
+  dev.off()
+  
+  invisible(in.file)
+}
+
+# Collect the appearance settings that myHeatmapStyleUI produces, so the
+# plotting helpers below take one argument rather than eight. Reads the fixed
+# widget ids declared in this file.
+#
+# Arguments:
+# in.input - the calling module's input object
+
+myHeatmapOpts = function(in.input) {
+  return(list(
+    colHeat  = myGetHeatmapColors(in.input$selectPalette,
+                                  in.input$inRevPalette),
+    palDend  = in.input$selectPaletteDend,
+    showDend = in.input$selectDend,
+    colNA    = grey(in.input$slNAcolor),
+    colGrid  = ifelse(in.input$chBdispGrid,
+                      grey(in.input$slGridColor),
+                      NA),
+    fontRow  = in.input$inFontX,
+    fontCol  = in.input$inFontY
+  ))
+}
+
+# Build the heatmap's colour ramp from a RColorBrewer palette.
+#
+# Arguments:
+# in.pal - name of a brewer palette, e.g. "RdYlBu"
+# in.rev - reverse the ramp
+
+myGetHeatmapColors = function(in.pal, in.rev = FALSE) {
+  locCol = colorRampPalette(brewer.pal(9, in.pal))(n = 99)
+  
+  if (in.rev)
+    locCol = rev(locCol)
+  
+  return(locCol)
+}
+
+# Cluster assignments as the one-column data frame both heatmaps take as a
+# row annotation.
+#
+# Arguments:
+# in.tree     - hclust or dendrogram to cut
+# in.nclust   - number of branches to cut it into
+# in.rownames - sample names to attach. pheatmap matches its annotation to the
+#               matrix by row name, and sparcl does not preserve them, so the
+#               static plots pass them in explicitly. heatmaply matches by
+#               position and leaves this NULL.
+
+myGetRowAnnotation = function(in.tree, in.nclust, in.rownames = NULL) {
+  locAnn = as.data.frame(dendextend::cutree(tree = in.tree,
+                                            k = in.nclust))
+  names(locAnn) = "cluster"
+  
+  if (!is.null(in.rownames))
+    rownames(locAnn) = in.rownames
+  
+  return(locAnn)
+}
+
+myGetDendColors = function(in.pal, in.n) {
+  if (is.null(in.pal) | is.null(in.n))
+    return(NULL)
+  
+  if (in.n < 1)
+    return(NULL)
+  
+  # Drop the NA padding that ggthemes adds when in.n exceeds the palette,
+  # then recycle the remaining colours up to in.n.
+  locCol = suppressWarnings(ggthemes::tableau_color_pal(in.pal)(n = in.n))
+  locCol = rep_len(locCol[!is.na(locCol)], in.n)
+  names(locCol) = seq_len(in.n)
+  
+  return(locCol)
+}
+
+# Colours for the activity classes drawn beside the heatmap. A qualitative
+# palette of its own rather than the dendrogram's, though Dark2's orange does
+# sit close to Tableau's - the two bars are told apart by the legend, which is
+# why the class bar always carries one.
+#
+# Arguments:
+# in.levels - class levels, in the order they should be coloured
+
+myGetClassColors = function(in.levels) {
+  locCol = brewer.pal(max(3, length(in.levels)), "Dark2")[seq_along(in.levels)]
+  names(locCol) = in.levels
+
+  return(locCol)
+}
+
+# Colours for the active-line counts. Discrete rather than a continuous ramp:
+# the counts are a handful of integers, and blocks are easier to read off a
+# legend than a gradient. Grey, so the count bars do not compete with the
+# categorical class bar beside them.
+#
+# Arguments:
+# in.levels - the counts that can occur, in increasing order
+
+myGetCountColors = function(in.levels) {
+  locCol = colorRampPalette(brewer.pal(9, "Greys")[c(2, 8)])(length(in.levels))
+  names(locCol) = as.character(in.levels)
+
+  return(locCol)
+}
+
+# Breaks that put the middle of in.col on in.center.
+#
+# Arguments:
+# in.dm        - data matrix, as passed to the heatmap
+# in.col       - vector of colours, e.g. from myGetHeatmapColors
+# in.center    - value the middle colour should sit on
+# in.symmetric - equal span either side of the centre
+
+myGetBreaks = function(in.dm, in.col, in.center = 0, in.symmetric = TRUE) {
+  locMin = min(in.dm, na.rm = TRUE)
+  locMax = max(in.dm, na.rm = TRUE)
+  locN   = length(in.col)
+  
+  if (in.symmetric) {
+    locLim = max(abs(c(locMin, locMax) - in.center))
+    
+    return(seq(in.center - locLim, in.center + locLim, length.out = locN + 1))
+  }
+  
+  # Breaks have to be increasing, and have to span the data: values falling
+  # outside them are drawn in the NA colour rather than clamped.
+  if (in.center <= locMin || in.center >= locMax)
+    stop("in.center lies outside the data range")
+  
+  locNlow = locN %/% 2
+  
+  return(c(seq(locMin, in.center, length.out = locNlow + 1),
+           seq(in.center, locMax, length.out = locN - locNlow + 1)[-1]))
+}
+
+# Return a dt with cell IDs and corresponding cluster assignments depending on dendrogram cut (in.k)
+# This one works wth dist & hclust pair
+# For sparse hierarchical clustering use getDataClSpar
+# Arguments:
+# in.dend  - dendrogram; usually output from as.dendrogram(hclust(distance_matrix))
+# in.k - level at which dendrogram should be cut
+
+myGetDataCl = function(in.dend, in.k) {
+  require(data.table)
+  
+  if (is.null(in.dend))
+    return(NULL)
+  
+  if (is.null(in.k) | in.k == 0)
+    return(NULL)
+  
+  loc.m = dendextend::cutree(in.dend, 
+                             in.k, 
+                             order_clusters_as_data = TRUE)
+  #print(loc.m)
+  
+  # The result of cutree contains named vector with names being cell id's
+  # THIS WON'T WORK with sparse hierarchical clustering because there, the dendrogram doesn't have original id's
+  loc.dt.cl = data.table(id = names(loc.m),
+                         cl = loc.m)
+  
+  #cat('===============\ndataCl:\n')
+  #print(loc.dt.cl)
+  return(loc.dt.cl)
+}
+
+# Cluster the rows of a data table and draw the heatmap of them.
+#
+# Arguments:
+# in_dat      - data table with comp_id and the value columns
+# in_val_cols - names of the columns to cluster on, in the order they should
+#               appear across the heatmap. Named rather than positional: this
+#               used to take everything but the first two columns, which
+#               quietly swept up whatever score columns the table happened to
+#               be carrying.
+# in_dist     - distance metric, passed to proxy::dist
+# in_link     - linkage, passed to hclust
+# in_n_cl     - number of clusters to cut the dendrogram into
+# in_breaks   - colour breaks for the heatmap
+# in_hm_opts  - list from myHeatmapOpts
+# in_class    - factor named by compound, drawn as the class bar
+# in_counts   - data frame with row names by compound, drawn as the count bars
+# in_sel      - numeric named by compound, drawn as the barplot
+#
+# Value: list of the data with their cluster assignments, and the heatmap.
+
+myCl<- function(in_dat, in_val_cols, in_dist, in_link, in_n_cl, in_breaks,
+                in_hm_opts, in_class = NULL, in_counts = NULL, in_sel = NULL) {
+  
+  stopifnot(all(in_val_cols %in% names(in_dat)))
+  
+  # A non-numeric column turns the matrix character, and proxy::dist then fails
+  # with "non-numeric argument to binary operator" - a long way from the cause.
+  stopifnot(all(vapply(in_dat[, ..in_val_cols], is.numeric, logical(1))))
+  
+  loc_m <- as.matrix(in_dat[, ..in_val_cols])
+  
+  rownames(loc_m) <- as.character(in_dat$comp_id)
+  loc_dist <- proxy::dist(loc_m, method = in_dist)
+  loc_hc <- hclust(loc_dist, method = in_link)
+  
+  loc_cl_assign <- myGetDataCl(loc_hc, in_n_cl)
+  loc_cl_assign[,
+                id := as.integer(id)]
+  
+  loc_dat_cl <- merge(in_dat,
+                      loc_cl_assign,
+                      by.x = "comp_id",
+                      by.y = "id")
+  
+  loc_p <- myPlotHeatmap(
+    loc_m,
+    loc_hc,
+    in_n_cl,
+    in_hm_opts,
+    # in_class is named by compound, so this picks out the rows of whichever
+    # subset of the data we were handed, in the matrix's own order.
+    in.rowClass = if (is.null(in_class)) NULL else in_class[rownames(loc_m)],
+    in.rowCounts = if (is.null(in_counts)) NULL else
+      in_counts[rownames(loc_m), , drop = FALSE],
+    in.countLabel = "Cell lines active",
+    # from the whole table, not the subset we were handed, so the four
+    # per-library heatmaps share one grey scale
+    in.countLevels = if (is.null(in_counts)) NULL else
+      seq(min(in_counts, na.rm = TRUE), max(in_counts, na.rm = TRUE)),
+    in.rowBar = if (is.null(in_sel)) NULL else in_sel[rownames(loc_m)],
+    in.barName = "Selectivity",
+    # likewise fixed across the four heatmaps
+    in.barLim = if (is.null(in_sel)) NULL else range(in_sel, na.rm = TRUE),
+    in.title = "Euclidean & ward.D2",
+    in.breaks = in_breaks
+  )
+  
+  return(list(dat_cl = loc_dat_cl,
+              p = loc_p))
+}
+
+## --- one channel: 3 columns -> 1 logical -----------------------------------
+## `cutoffs` is a named numeric, one entry per column of `m`, so the same
+## function serves a shared cutoff and per-column mixture cutoffs.
+
+call_channel <- function(m, cutoffs, rule = "min2of3") {
+  stopifnot(all(colnames(m) %in% names(cutoffs)))
+  active   <- sweep(m, 2, cutoffs[colnames(m)], "<")
+  n_tested <- rowSums(!is.na(m))
+  n_active <- rowSums(active, na.rm = TRUE)
+  
+  need <- switch(rule,
+                 "min2of3"    = pmin(2L, n_tested),   # majority, NA-aware
+                 "any1"       = rep(1L, length(n_tested)),
+                 "all_tested" = n_tested,
+                 stop("unknown rule: ", rule))
+  
+  ## The n_tested > 0 guard matters: without it a compound with no data in
+  ## this channel satisfies 0 >= 0 and is silently called active.
+  n_tested > 0L & n_active >= need
+}
+
+
+## --- the 2x2 ---------------------------------------------------------------
+classify <- function(dt, cutoffs, rule = "min2of3") {
+  e <- call_channel(as.matrix(dt[, ..erk_cols]), cutoffs, rule)
+  a <- call_channel(as.matrix(dt[, ..akt_cols]), cutoffs, rule)
+  factor(fcase( e &  a, "dual (AKT + ERK)",
+                !e &  a, "AKT only",
+                e & !a, "ERK only",
+                default = "inactive in both"),
+         levels = CLASS_LEVELS)
+}
+
+library(mclust)
+
+# Two-component Gaussian mixture for one column of fold changes. Unequal
+# variances ("V"): the inactive population is the bigger and the tighter of the
+# two, and forcing a common variance pulls the threshold towards it.
+#
+# Arguments:
+# in.x - one column of fold changes, NAs allowed
+#
+# Value: the Mclust fit. Everything below reads it, so fit once per column and
+# pass it around rather than refitting.
+
+myFitMix = function(in.x) {
+  return(Mclust(in.x[!is.na(in.x)],
+                G = 2,
+                modelNames = "V",
+                verbose = FALSE))
+}
+
+# The components of a fit, low mean first. The low-mean component is the active
+# one: these are fold changes, so lower means more inhibited.
+#
+# Arguments:
+# in.fit - fit from myFitMix
+
+myGetMixPars = function(in.fit) {
+  locOrd = order(in.fit$parameters$mean)
+
+  return(list(mu  = in.fit$parameters$mean[locOrd],
+              sd  = sqrt(in.fit$parameters$variance$sigmasq)[locOrd],
+              pro = in.fit$parameters$pro[locOrd],
+              active = locOrd[1]))
+}
+
+# Where the two components' weighted densities cross, which is where the
+# posterior tips from one to the other and so the natural cutoff. With unequal
+# variances that is a quadratic with two roots, only one of which lies between
+# the means, so solve numerically on that interval rather than in closed form.
+#
+# Arguments:
+# in.fit - fit from myFitMix
+#
+# Value: the crossing point, or NA if the components do not cross between their
+# means - which happens when one sits inside the other and there is no
+# threshold to be had.
+
+myGetMixCutoff = function(in.fit) {
+  locPar = myGetMixPars(in.fit)
+
+  locF = function(x)
+    locPar$pro[1] * dnorm(x, locPar$mu[1], locPar$sd[1]) -
+    locPar$pro[2] * dnorm(x, locPar$mu[2], locPar$sd[2])
+
+  if (locF(locPar$mu[1]) * locF(locPar$mu[2]) >= 0)
+    return(NA_real_)
+
+  return(uniroot(locF, interval = locPar$mu)$root)
+}
+
+# Ashman's D: the gap between the component means in units of their pooled
+# spread. The usual reading is that D > 2 means the two populations are far
+# enough apart for the split to be worth taking seriously; below that the
+# cutoff is cutting through one population rather than between two.
+#
+# Arguments:
+# in.fit - fit from myFitMix
+
+myGetAshmanD = function(in.fit) {
+  locPar = myGetMixPars(in.fit)
+
+  return(sqrt(2) * abs(diff(locPar$mu)) / sqrt(sum(locPar$sd^2)))
+}
+
+# Posterior probability of belonging to the active component.
+#
+# Arguments:
+# in.fit - fit from myFitMix
+# in.x   - the column it was fitted to, NAs included; they come back as NA
+
+myGetPosterior = function(in.fit, in.x) {
+  locOut = rep(NA_real_, length(in.x))
+  locOut[!is.na(in.x)] = in.fit$z[, myGetMixPars(in.fit)$active]
+
+  return(locOut)
+}
+```
+
+# Data loader
+
+```{r}
+dat <- fread("inputs/HitList_CounterScreen_ForHeatMap_selcols.csv")
+setnames(dat,
+         c("library", "comp_id", "MM121224_erk", "MM121224_akt", "M000921_erk", "M000921_akt", "A2058_erk", "A2058_akt"))
+
+dat_long <- melt(data = dat, id.vars = c("library", "comp_id"), variable.name = "meas", value.name = "FC")
+dat_long[,
+         `:=`(sensor = gsub(".*_([a-z]{3})", "\\1", meas),
+              cell_line = gsub("(.*)_.*", "\\1", meas))]
+```
+
+```{r, fig.width=10, fig.height=4}
+ggplot(dat_long,
+       aes(x = FC,
+           y = after_stat(density))) +
+  geom_freqpoly(aes(color = cell_line)) +
+  geom_vline(xintercept = c(0.75, 0.75), linetype = "dashed", color = "grey50") +
+  facet_wrap(~sensor) +
+  ggthemes::theme_few()
+```
+
+```{r}
+params = list(
+  selectPalette = "RdYlBu",
+  inRevPalette = FALSE,
+  selectPaletteDend = "Color Blind",
+  selectDend = TRUE,
+  slNAcolor = .6,
+  chBdispGrid = FALSE,
+  slGridColor = .5,
+  inFontX = 10,
+  inFontY = 10,
+  s_dist = "euclidean",
+  s_link = "ward.D2",
+  inHeatCenter      = 1,        # Value the middle of the heatmap palette sits on, e.g. 0 for z-scores or 1 for ratios. NA spreads the palette over the data range, as the app does.
+  chBheatSymmetric  = TRUE      # equal span either side of the centre
+)
+
+hm_opts <- myHeatmapOpts(params)
+
+# requires paletteer
+hm_opts$colHeat <- rev(colorRampPalette(as.character(paletteer::paletteer_d("MetBrewer::OKeeffe1")))(99))
+
+# or force a white middle
+#locHalf = ceiling(length(locPal) / 2)
+#locOpts$colHeat = colorRampPalette(c(locPal[1:locHalf],
+#                                     "white",
+#locPal[locHalf:length(locPal)]))(99)
+
+```
+
+# All libraries
+
+## Activity threshold
+
+Each of the six readouts is a mixture of compounds that hit the pathway and
+compounds that did not, so the cutoff is read off the data rather than set by
+eye: fit a two-component Gaussian mixture per column and cut where the two
+components cross. Ashman's D reports how far apart they actually are, and where
+it says they are not, the column keeps the cutoff that was set by hand.
+
+```{r}
+lines    <- c("MM121224", "M000921", "A2058")
+erk_cols <- paste0(lines, "_erk")
+akt_cols <- paste0(lines, "_akt")
+val_cols <- c(erk_cols, akt_cols)
+
+# What the cutoffs were before they were fitted. Kept as the fallback for
+# columns the mixture cannot separate.
+cutoffs_hand <- c(MM121224_erk = 0.750, M000921_erk = 0.707, A2058_erk = 0.745,
+                  MM121224_akt = 0.724, M000921_akt = 0.684, A2058_akt = 0.740)
+
+# One fit per column, reused below for the cutoffs and for the posteriors, so
+# Mclust runs once per column rather than once per use.
+mix_fits <- lapply(dat[, ..val_cols], myFitMix)
+
+mix_pars <- rbindlist(lapply(val_cols, function(locNm) {
+  locPar = myGetMixPars(mix_fits[[locNm]])
+
+  data.table(cell_sens   = locNm,
+             mu_active   = locPar$mu[1],
+             sd_active   = locPar$sd[1],
+             pro_active  = locPar$pro[1],
+             mu_inactive = locPar$mu[2],
+             sd_inactive = locPar$sd[2],
+             cutoff      = myGetMixCutoff(mix_fits[[locNm]]),
+             ashman_D    = myGetAshmanD(mix_fits[[locNm]]))
+}))
+
+# D > 2 is the conventional line for two populations being far enough apart to
+# be worth separating. Below it the mixture is describing the shape of one
+# population and its crossing point is not a threshold, so the fit is not used.
+mix_pars[, bimodal := ashman_D > 2]
+
+mix_pars[, cutoff_hand := cutoffs_hand[cell_sens]]
+
+if (nrow(mix_pars[!(bimodal)]) > 0)
+  warning("Ashman's D below 2, so the fitted cutoff is not backed by two ",
+          "separated populations: ",
+          paste(mix_pars[!(bimodal), cell_sens], collapse = ", "))
+
+knitr::kable(mix_pars, digits = 3)
+```
+
+D is not the whole story, so read `pro_active` alongside it: a mixing
+proportion near 0 or 1 means one "component" is a tail rather than a
+population, and that passes the D test while still splitting the data
+somewhere no one would have chosen by hand. That is the case the override
+below exists for.
+
+## Manual override
+
+Three sources feed the cutoff each column ends up using, in order of
+precedence: a value pinned by hand here, the fitted crossing point where the
+mixture separates, and the old hand-set value where it does not. Edit
+`cutoffs_manual`, re-run from here down, and check where the red line lands in
+the plots below.
+
+```{r}
+# Replace an NA with a number to pin that column. Anything left NA keeps
+# whatever the fit-or-fallback rule below chose for it.
+cutoffs_manual <- c(MM121224_erk = NA_real_,
+                    M000921_erk  = NA_real_,
+                    A2058_erk    = NA_real_,
+                    MM121224_akt = NA_real_,
+                    M000921_akt  = NA_real_,
+                    A2058_akt    = 0.65)
+
+# A name that matches no column would be silently ignored, and a typo here
+# would look exactly like an override that did not take.
+stopifnot(all(names(cutoffs_manual) %in% val_cols))
+
+mix_pars[, cutoff_manual := cutoffs_manual[cell_sens]]
+
+# A mixture whose components never cross leaves an NA cutoff, which would
+# silently drop every compound out of the active call downstream. Treat it the
+# same as a failed separation.
+mix_pars[, cutoff_source := fcase(!is.na(cutoff_manual),    "manual",
+                                  bimodal & !is.na(cutoff), "fitted",
+                                  default =                 "hand")]
+
+mix_pars[, cutoff_used := fcase(cutoff_source == "manual", cutoff_manual,
+                                cutoff_source == "fitted", cutoff,
+                                default =                  cutoff_hand)]
+
+cutoffs <- setNames(mix_pars$cutoff_used, mix_pars$cell_sens)
+
+stopifnot(!anyNA(cutoffs))
+
+knitr::kable(mix_pars[, .(cell_sens, ashman_D, bimodal,
+                          cutoff, cutoff_hand, cutoff_manual,
+                          cutoff_source, cutoff_used)],
+             digits = 3)
+```
+
+The red line below is `cutoff_used`, so it is what the scores in the next
+section actually apply.
+
+```{r, fig.width=10, fig.height=6}
+# The fitted components, each weighted by its mixing proportion, so the two
+# curves sum to the mixture density the data are compared against.
+mix_curve <- rbindlist(lapply(val_cols, function(locNm) {
+  locPar = myGetMixPars(mix_fits[[locNm]])
+  locX   = seq(min(dat[[locNm]], na.rm = TRUE),
+               max(dat[[locNm]], na.rm = TRUE),
+               length.out = 256)
+
+  rbindlist(lapply(1:2, function(k)
+    data.table(cell_sens = locNm,
+               component = c("active", "inactive")[k],
+               fc        = locX,
+               density   = locPar$pro[k] * dnorm(locX, locPar$mu[k], locPar$sd[k]))))
+}))
+
+dat_long <- melt(dat[, c("comp_id", "library", val_cols), with = FALSE],
+                 id.vars = c("comp_id", "library"),
+                 variable.name = "cell_sens",
+                 value.name = "fc")
+
+for (locDt in list(dat_long, mix_curve, mix_pars))
+  locDt[,
+        `:=`(cell = gsub("_.*", "", cell_sens),
+             sens = gsub(".*_", "", cell_sens))]
+
+ggplot(dat_long,
+       aes(x = fc)) +
+  geom_density(aes(y = after_stat(density)),
+               color = "grey50",
+               fill = "grey90") +
+  geom_line(data = mix_curve,
+            aes(y = density, color = component)) +
+  geom_vline(data = mix_pars,
+             aes(xintercept = cutoff_used),
+             color = "red",
+             linetype = "dashed") +
+  geom_text(data = mix_pars,
+            aes(x = Inf, y = Inf,
+                label = sprintf("D = %.2f", ashman_D)),
+            hjust = 1.1, vjust = 1.5, size = 3) +
+  facet_grid(cell ~ sens) +
+  labs(x = "fold change", y = "density") +
+  ggthemes::theme_few()
+```
+
+The by-library view the cutoffs used to be judged against, now with the fitted
+line in each panel.
+
+```{r, fig.width=10, fig.height=6}
+p_act_thres <- ggplot(dat_long,
+       aes(x = fc,
+           y = after_stat(density))) +
+  geom_freqpoly(aes(color = library)) +
+  facet_grid(cell ~ sens) +
+  xlab("Activity") +
+  ylab("Density") +
+  geom_vline(data = mix_pars,
+             aes(xintercept = cutoff_used),
+             color = "red",
+             linetype = "dashed") +
+  ggthemes::theme_few()
+
+ggsave("output-plots/act_thres.pdf", p_act_thres, width = 10, height = 4)
+
+p_act_thres
+```
+
+## Scores
+
+```{r}
+# Activity class (discrete)
+CLASS_LEVELS <- c("AKT only", "dual (AKT + ERK)", "ERK only", "inactive in both")
+
+erk_mat <- as.matrix(dat[, ..erk_cols])
+akt_mat <- as.matrix(dat[, ..akt_cols])
+
+dat[, `:=`(
+  n_lines_ERK_tested = rowSums(!is.na(erk_mat)),
+  n_lines_AKT_tested = rowSums(!is.na(akt_mat)),
+  n_lines_ERK_active = rowSums(sweep(erk_mat, 2, cutoffs[erk_cols], "<"), na.rm = TRUE),
+  n_lines_AKT_active = rowSums(sweep(akt_mat, 2, cutoffs[akt_cols], "<"), na.rm = TRUE)
+)]
+
+dat[, 
+    activity_class := classify(.SD, cutoffs, "min2of3"), 
+    .SDcols = val_cols]
+
+# Potency (continuous)
+dat[, 
+    potency := rowMeans(as.matrix(.SD), 
+                        na.rm = TRUE), 
+    .SDcols = val_cols]
+dat[is.nan(potency), 
+    potency := NA_real_]
+
+# Selectivity (continuous)
+delta_mat <- as.matrix(dat[, ..erk_cols]) - as.matrix(dat[, ..akt_cols])
+dat[, delta_raw := apply(delta_mat, 1, mean, na.rm = TRUE)]
+dat[, selectivity_ERKminusAKT := delta_raw - median(delta_raw, na.rm = TRUE)]
+
+# P(active) (continuous)
+post_cols <- paste0("p_", val_cols)
+dat[, (post_cols) := lapply(val_cols,
+                            function(locNm) myGetPosterior(mix_fits[[locNm]],
+                                                           dat[[locNm]]))]
+
+dat[, p_active_ERK := apply(as.matrix(.SD), 1, median, na.rm = TRUE),
+             .SDcols = paste0("p_", erk_cols)]
+dat[, p_active_AKT := apply(as.matrix(.SD), 1, median, na.rm = TRUE),
+             .SDcols = paste0("p_", akt_cols)]
+
+```
+
+## Clustering
+
+```{r}
+# The annotations are not value columns, so they travel to myCl separately,
+# keyed by compound. The class as a named vector.
+dat_class <- setNames(dat$activity_class, as.character(dat$comp_id))
+
+# Same for the counts, but as a data frame: myPlotHeatmap draws one bar per
+# column, and row names are how myCl lines them up.
+dat_counts <- as.data.frame(dat[, .(ERK = n_lines_ERK_active,
+                                    AKT = n_lines_AKT_active)])
+rownames(dat_counts) <- as.character(dat$comp_id)
+
+dat_sel <- setNames(dat$delta_raw, as.character(dat$comp_id))
+
+dat_plot <- dat[,
+           c("library",
+             "comp_id",
+             val_cols), with = FALSE]
+
+hm_opts$col_breaks = NA
+if (!is.na(params$inHeatCenter))
+  hm_opts$col_breaks = myGetBreaks(dat_plot[, ..val_cols],
+                                   hm_opts$colHeat,
+                                   params$inHeatCenter,
+                                   params$chBheatSymmetric)
+
+params$n_cl <- 5
+l_res <- myCl(dat_plot, 
+              in_val_cols = val_cols,
+              in_dist = params$s_dist, 
+              in_link = params$s_link, 
+              in_n_cl = params$n_cl, 
+              in_breaks = hm_opts$col_breaks, 
+              in_hm_opts = hm_opts,
+              in_class = dat_class,
+              in_counts = dat_counts,
+              in_sel = dat_sel)
+```
+
+## Saving
+
+```{r, fig.width=3, fig.height=12}
+mySaveHeatmap(l_res$p, 
+              "output-plots/lib_all_clust_hier_euclidean_ward.D2.pdf", 
+              in.width = 5.5, in.height = 12)
+```
+
+
+```{r}
+dat_out <- dat[,
+               .(comp_id,
+                 n_lines_ERK_active, n_lines_AKT_active,
+                 activity_class,
+                 potency,
+                 delta_raw)]
+
+dat_out <- merge(l_res$dat_cl,
+                 dat_out)
+
+fwrite(dat_out, "output-data/lib_all_clust_hier_euclidean_ward.D2.csv")
+
+```
+
+
+```{r}
+p_sel_pot <- ggplot(dat_out,
+       aes(x = potency,
+           y = delta_raw)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(aes(colour = as.factor(library)), alpha = 0.7) +
+  ggthemes::scale_color_colorblind(name = "Library") +
+  xlab("Potency") +
+  ylab("Selectivity") +
+  ggthemes::theme_few() +
+  guides(colour = guide_legend(override.aes = list(alpha = 1)))
+
+ggsave("output-plots/selectivity_vs_potency.pdf", p_sel_pot, width = 7, height = 4)
+```
+
+# Synthetic library
+
+```{r}
+s_sel_lib <- "synthetic library"
+
+params$n_cl <- 4
+l_res <- myCl(dat_plot[library == s_sel_lib], 
+              in_val_cols = val_cols,
+              in_dist = params$s_dist, 
+              in_link = params$s_link, 
+              in_n_cl = params$n_cl, 
+              in_breaks = hm_opts$col_breaks, 
+              in_hm_opts = hm_opts,
+              in_class = dat_class,
+              in_counts = dat_counts,
+              in_sel = dat_sel)
+```
+
+```{r, fig.width=3, fig.height=12}
+mySaveHeatmap(l_res$p, 
+              "output-plots/lib_synth_clust_hier_euclidean_ward.D2.pdf", 
+              in.width = 5.5, in.height = 5)
+
+fwrite(l_res$dat_cl, "output-data/lib_synth_clust_hier_euclidean_ward.D2.csv")
+```
+
+# Natural product library
+
+```{r}
+s_sel_lib <- "natural product library"
+
+params$n_cl <- 3
+l_res <- myCl(dat_plot[library == s_sel_lib], 
+              in_val_cols = val_cols,
+              in_dist = params$s_dist, 
+              in_link = params$s_link, 
+              in_n_cl = params$n_cl, 
+              in_breaks = hm_opts$col_breaks, 
+              in_hm_opts = hm_opts,
+              in_class = dat_class,
+              in_counts = dat_counts,
+              in_sel = dat_sel)
+
+```
+
+```{r, fig.width=3, fig.height=12}
+mySaveHeatmap(l_res$p, 
+              "output-plots/lib_nat_clust_hier_euclidean_ward.D2.pdf", 
+              in.width = 5.5, in.height = 5)
+
+fwrite(l_res$dat_cl, "output-data/lib_nat_clust_hier_euclidean_ward.D2.csv")
+```
+
+
+# Drug repurposing library
+
+```{r}
+params$s_sel_lib <- "drug repurposing library"
+params$n_cl <- 4
+
+l_res <- myCl(dat_plot[library == params$s_sel_lib], 
+              in_val_cols = val_cols,
+              in_dist = params$s_dist, 
+              in_link = params$s_link, 
+              in_n_cl = params$n_cl, 
+              in_breaks = hm_opts$col_breaks, 
+              in_hm_opts = hm_opts,
+              in_class = dat_class,
+              in_counts = dat_counts,
+              in_sel = dat_sel)
+```
+
+```{r, fig.width=3, fig.height=12}
+mySaveHeatmap(l_res$p, 
+              "output-plots/lib_rep_clust_hier_euclidean_ward.D2.pdf", 
+              in.width = 5.5, in.height = 5)
+
+fwrite(l_res$dat_cl, "output-data/lib_rep_clust_hier_euclidean_ward.D2.csv")
+```
