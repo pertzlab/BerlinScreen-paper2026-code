@@ -28,8 +28,7 @@ keywords:
   - kinase translocation reporter
   - dose-response
   - IC50
-# Fill in once known: the code's concept DOI (after the first GitHub release).
-# doi: 10.5281/zenodo.XXXXXXX
+doi: 10.5281/zenodo.25298963
 repository-code: https://github.com/pertzlab/BerlinScreen-paper2026-code
 references:
   - type: dataset

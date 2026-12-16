@@ -1,9 +1,11 @@
 # Single-cell data
 
 Data of the paper by Karpouchtsi, Dürr et al., *Frontiers in Drug Discovery*,
-[10.3389/fddsv.2026.2023252](https://doi.org/10.3389/fddsv.2026.2023252).
+[10.3389/fddsv.2026.2023252](https://doi.org/10.3389/fddsv.2026.2023252). The analysis code is at
+https://github.com/pertzlab/BerlinScreen-paper2026-code, archived on Zenodo: [10.5281/zenodo.25298963](https://doi.org/10.5281/zenodo.25298963).
 
-Download `data.zip` from the Zenodo record [10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) and unpack it here, or anywhere
+Download `data.zip` from the Zenodo record
+[10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) and unpack it here, or anywhere
 else and set the environment variable `BERLINSCREEN_DATA` to that folder.
 
 The scripts expect one folder per cell line and plate:

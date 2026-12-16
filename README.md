@@ -20,8 +20,8 @@ the top of each script say what it reads and writes.
 ## Data
 
 - **Single-cell data** (CellProfiler output of the IC50 screen, 24 plates, ~650 MB): Zenodo,
-  [10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) (`data.zip`). Unpack them into `data/` (see `data/README.md`) or point the
-  environment variable `BERLINSCREEN_DATA` to them. The same record holds the per-compound
+  [10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) (`data.zip`). Unpack
+  them into `data/` (see `data/README.md`) or point the environment variable `BERLINSCREEN_DATA` to them. The same record holds the per-compound
   dose-response plots and fit summaries (`output-plots.zip`).
 - **Images**: BioImage Archive, accession *to be added*.
 - **Inputs in this repository**:
@@ -82,6 +82,11 @@ plots and fit summaries to `output-plots/output-plots-<cell_line>/`.
 Scripts 3-5 take the functions of `01-fit-dose-response.Rmd` (and 4 the rules of
 `05-potency-table.R`) from those files rather than copying them, so there is one definition of
 each.
+
+## Citation
+
+Please cite the paper (above) and this code, archived on Zenodo:
+[10.5281/zenodo.25298963](https://doi.org/10.5281/zenodo.25298963). `CITATION.cff` has both in machine-readable form.
 
 ## License
 
