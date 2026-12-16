@@ -3,7 +3,7 @@ message: >-
   If you use this code, please cite the paper (preferred citation below) and the
   archived code and data on Zenodo.
 type: software
-title: "BerlinScreen: IC50 analysis and hit clustering"
+title: "Analysis code for the ERK/AKT reporter IC50 screen in melanoma cells: dose-response fits and hit clustering"
 abstract: >-
   Analysis code for the high-content screen of natural, synthetic and drug-repurposing
   compounds for acute suppression of ERK and AKT reporter activity in melanoma cells:
@@ -21,13 +21,17 @@ authors:
     orcid: https://orcid.org/0009-0000-0902-2183
 license: MIT
 keywords:
-  - melanoma
-  - high-content screening
-  - ERK
-  - AKT
-  - kinase translocation reporter
-  - dose-response
-  - IC50
+  - "melanoma"
+  - "high-content screening"
+  - "ERK"
+  - "AKT"
+  - "kinase translocation reporter"
+  - "dose-response"
+  - "IC50"
+  - "natural products"
+  - "drug repurposing"
+  - "R"
+  - "drc"
 doi: 10.5281/zenodo.25298963
 repository-code: https://github.com/pertzlab/BerlinScreen-paper2026-code
 references:
