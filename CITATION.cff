@@ -28,8 +28,7 @@ keywords:
   - kinase translocation reporter
   - dose-response
   - IC50
-# Fill in once known: the code's concept DOI (after the first GitHub release),
-# and the data record below.
+# Fill in once known: the code's concept DOI (after the first GitHub release).
 # doi: 10.5281/zenodo.XXXXXXX
 repository-code: https://github.com/dmattek/BerlinScreen-paper2026-code
 references:
@@ -39,14 +38,15 @@ references:
       - family-names: Dobrzyński
         given-names: Maciej
         orcid: https://orcid.org/0000-0002-0208-7758
-    # doi: 10.5281/zenodo.XXXXXXX
+    doi: 10.5281/zenodo.25288387
 preferred-citation:
   type: article
   title: >-
     Miniaturized high-content screening of 25,696 natural, synthetic and drug
     repurposing compounds reveals hits that acutely suppress ERK/AKT reporter
     activity in melanoma
-  status: submitted
+  journal: Frontiers in Drug Discovery
+  doi: 10.3389/fddsv.2026.2023252
   authors:
     - family-names: Karpouchtsi
       given-names: Maria

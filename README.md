@@ -1,8 +1,9 @@
 # BerlinScreen: IC50 analysis and hit clustering
 
-Analysis code for the paper by Karpouchtsi, Dürr et al. (*in revision*) on the high-content
-screen of natural, synthetic and drug-repurposing compounds for acute suppression of ERK and AKT
-reporter activity in melanoma cells. It produces, from the single-cell imaging data:
+Analysis code for the paper by Karpouchtsi, Dürr et al., *Frontiers in Drug Discovery*
+([10.3389/fddsv.2026.2023252](https://doi.org/10.3389/fddsv.2026.2023252)), on the
+high-content screen of natural, synthetic and drug-repurposing compounds for acute suppression
+of ERK and AKT reporter activity in melanoma cells. It produces, from the single-cell imaging data:
 
 | Paper item | Produced by | File |
 |---|---|---|
@@ -19,8 +20,9 @@ the top of each script say what it reads and writes.
 ## Data
 
 - **Single-cell data** (CellProfiler output of the IC50 screen, 24 plates, ~650 MB): Zenodo,
-  DOI *to be added*. Put them in `data/` (see `data/README.md`) or point the environment
-  variable `BERLINSCREEN_DATA` to them.
+  [10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) (`data.zip`). Unpack them into `data/` (see `data/README.md`) or point the
+  environment variable `BERLINSCREEN_DATA` to them. The same record holds the per-compound
+  dose-response plots and fit summaries (`output-plots.zip`).
 - **Images**: BioImage Archive, accession *to be added*.
 - **Inputs in this repository**:
   - `ic50/inputs/table_S8_reviewed.csv`: the values of Table S8 after the authors' manual

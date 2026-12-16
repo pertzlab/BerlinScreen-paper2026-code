@@ -1,7 +1,7 @@
 {
   "upload_type": "software",
   "title": "BerlinScreen: IC50 analysis and hit clustering",
-  "description": "<p>Analysis code for the paper by Karpouchtsi, Dürr et al. on the high-content screen of 25,696 natural, synthetic and drug-repurposing compounds for acute suppression of ERK and AKT reporter activity in melanoma cells. From the single-cell imaging data it produces the dose-response fits of the IC50 screen (Table 1, Supplementary Table S8, Supplementary Data S1, Supplementary Figure S4) and the clustering of the counter-screen hits (Supplementary Figure S3). The single-cell data are archived separately on Zenodo; see README.md.</p>",
+  "description": "<p>Analysis code for the paper by Karpouchtsi, Dürr et al. (<a href=\"https://doi.org/10.3389/fddsv.2026.2023252\">10.3389/fddsv.2026.2023252</a>) on the high-content screen of 25,696 natural, synthetic and drug-repurposing compounds for acute suppression of ERK and AKT reporter activity in melanoma cells. From the single-cell imaging data it produces the dose-response fits of the IC50 screen (Table 1, Supplementary Table S8, Supplementary Data S1, Supplementary Figure S4) and the clustering of the counter-screen hits (Supplementary Figure S3). The single-cell data and the per-compound dose-response plots are archived separately on Zenodo: <a href=\"https://doi.org/10.5281/zenodo.25288387\">10.5281/zenodo.25288387</a>.</p>",
   "creators": [
     {
       "name": "Dobrzyński, Maciej",
@@ -24,5 +24,19 @@
     "kinase translocation reporter",
     "dose-response",
     "IC50"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25288387",
+      "relation": "isSupplementTo",
+      "resource_type": "dataset",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.3389/fddsv.2026.2023252",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
   ]
 }
