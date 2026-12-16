@@ -30,7 +30,7 @@ keywords:
   - IC50
 # Fill in once known: the code's concept DOI (after the first GitHub release).
 # doi: 10.5281/zenodo.XXXXXXX
-repository-code: https://github.com/dmattek/BerlinScreen-paper2026-code
+repository-code: https://github.com/pertzlab/BerlinScreen-paper2026-code
 references:
   - type: dataset
     title: "Single-cell data and dose-response fits of the ERK/AKT reporter IC50 screen in melanoma cells"
