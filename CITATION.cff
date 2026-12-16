@@ -33,7 +33,7 @@ keywords:
 repository-code: https://github.com/dmattek/BerlinScreen-paper2026-code
 references:
   - type: dataset
-    title: "BerlinScreen: single-cell data of the IC50 screen"
+    title: "Single-cell data and dose-response fits of the ERK/AKT reporter IC50 screen in melanoma cells"
     authors:
       - family-names: Dobrzyński
         given-names: Maciej
