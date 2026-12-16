@@ -23,7 +23,7 @@ the top of each script say what it reads and writes.
   [10.5281/zenodo.25288387](https://doi.org/10.5281/zenodo.25288387) (`data.zip`). Unpack
   them into `data/` (see `data/README.md`) or point the environment variable `BERLINSCREEN_DATA` to them. The same record holds the per-compound
   dose-response plots and fit summaries (`output-plots.zip`).
-- **Images**: BioImage Archive, accession *to be added*.
+- **Images**: to be deposited in the BioImage Archive; the accession will be added here.
 - **Inputs in this repository**:
   - `ic50/inputs/table_S8_reviewed.csv`: the values of Table S8 after the authors' manual
     review (Supplementary Section S1.6), one row per compound x cell line x readout, as printed,
