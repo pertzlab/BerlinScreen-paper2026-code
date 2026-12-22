@@ -15,10 +15,6 @@ authors:
     given-names: Maciej
     affiliation: Institute of Cell Biology, University of Bern
     orcid: https://orcid.org/0000-0002-0208-7758
-  - family-names: John
-    given-names: Anika
-    affiliation: Institute of Cell Biology, University of Bern
-    orcid: https://orcid.org/0009-0000-0902-2183
 license: MIT
 keywords:
   - "melanoma"

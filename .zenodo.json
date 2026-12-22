@@ -7,11 +7,14 @@
       "name": "Dobrzyński, Maciej",
       "affiliation": "Institute of Cell Biology, University of Bern",
       "orcid": "0000-0002-0208-7758"
-    },
+    }
+  ],
+  "contributors": [
     {
       "name": "John, Anika",
       "affiliation": "Institute of Cell Biology, University of Bern",
-      "orcid": "0009-0000-0902-2183"
+      "orcid": "0009-0000-0902-2183",
+      "type": "Researcher"
     }
   ],
   "license": "MIT",
