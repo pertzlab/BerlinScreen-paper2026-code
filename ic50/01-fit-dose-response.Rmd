@@ -68,10 +68,11 @@ myLoadData <- function(in_path) {
   # Extract the concentration
   dat[,
       c("comp", "conc") := tstrsplit(comp.conc, "_")]
+  # in uM; the positive controls carry their unit (e.g. "60nM"), compounds are plain uM.
+  # DMSO's 1E-3 is its volume fraction (0.1%).
   dat[,
-      conc := gsub("nM|uM", "", conc)]
-  dat[,
-      conc := as.numeric(conc)]
+      conc := as.numeric(gsub("nM|uM", "", conc)) *
+        fifelse(grepl("nM$", conc), 1e-3, 1)]
   
   return(dat)
 }
@@ -846,6 +847,8 @@ myPlotDoseRespViolPaper <- function(in.dt,
     facet_grid(~get(in.facet),
                scales = "free_x", 
                space = "free_x") +
+    # the C- dose is DMSO's volume fraction, not uM; no compound dose is this low
+    scale_x_discrete(labels = function(x) ifelse(x == "0.001", "0.1%", x)) +
     coord_cartesian(ylim = in.ylim) +
     xlab(in.xlab) +
     ylab(in.ylab) +

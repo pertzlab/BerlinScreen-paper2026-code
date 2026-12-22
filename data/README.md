@@ -29,6 +29,15 @@ measurements), with the well, the compound and concentration (`comp.conc`), the 
 reporters (`CNfrac_erk`, `CNfrac_akt`) and the `survival` flag of the cell-quality filter (the
 analysis keeps cells with `survival > 0`).
 
+Positive controls, as labelled in `comp.conc` and in the plate maps:
+
+| Cell line | `pos.akt` | `pos.erk` |
+|---|---|---|
+| MM121224 | GDC0941 1 µM | cobimetinib 200 nM |
+| M000921 | AZD5363 10 µM | cobimetinib 60 nM |
+| A2058 | AZD5363 20 µM | cobimetinib 500 nM |
+| A375 | AZD5363 2 µM | cobimetinib 400 nM |
+
 # Dose-response plots and fit summaries
 
 The Zenodo record also holds, in `output-plots.zip`, the per-compound plots and fit summaries
